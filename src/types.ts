@@ -49,6 +49,11 @@ export interface Settings {
   investPctOverride: number | null
   risk: Risk
   apiKey: string
+  /** optional: Twelve Data key for historical charts */
+  twelveDataKey: string
+  /** optional: CoinGecko demo key (keyless access works with lower limits) */
+  coingeckoKey: string
+  ai: AISettings
   lastBackupAt?: number
 }
 
@@ -94,8 +99,8 @@ export interface CheckIn {
   createdAt: number
 }
 
-export interface AppData {
-  schemaVersion: 1
+export interface AppData extends AppDataV2Extras {
+  schemaVersion: 2
   onboardingComplete: boolean
   startWeekKey: string
   settings: Settings
@@ -105,4 +110,153 @@ export interface AppData {
   skippedWeeks: string[]
   balances: Balances
   watchlist: string[]
+}
+
+/* ===================== v2: wealth & planning ===================== */
+
+export type AssetClass = 'us_stock' | 'intl_stock' | 'bond' | 'cash' | 'real_estate' | 'crypto' | 'commodity' | 'other'
+export type HoldingKind = 'stock' | 'etf' | 'mutual_fund' | 'bond' | 'crypto' | 'cash' | 'other'
+/** where a holding's price comes from */
+export type PriceSource = 'market' | 'crypto' | 'manual'
+
+export interface Holding {
+  id: string
+  /** ticker (market), CoinGecko id (crypto) or free label (manual) */
+  symbol: string
+  name: string
+  kind: HoldingKind
+  assetClass: AssetClass
+  quantity: number
+  /** total amount paid for the whole position, in cents */
+  costBasisCents: number
+  priceSource: PriceSource
+  /** price per unit, used when priceSource is manual (or as a fallback) */
+  manualPriceCents?: number
+  sector?: string
+  /** annual expense ratio in %, e.g. 0.03 */
+  expenseRatio?: number
+  addedAt: number
+}
+
+export interface PortfolioSnapshot {
+  /** YYYY-MM-DD */
+  date: string
+  valueCents: number
+  costCents: number
+}
+
+export interface Portfolio {
+  id: string
+  name: string
+  purpose: string
+  /** simulated portfolios are practice/paper portfolios and are excluded from net worth */
+  simulated: boolean
+  benchmark: string
+  /** target % per asset class (sums to 100 when set) */
+  targets: Partial<Record<AssetClass, number>>
+  holdings: Holding[]
+  history: PortfolioSnapshot[]
+  createdAt: number
+}
+
+export type NWCategory =
+  | 'checking'
+  | 'savings'
+  | 'hysa'
+  | 'brokerage'
+  | 'retirement'
+  | 'real_estate'
+  | 'vehicle'
+  | 'other_asset'
+  | 'credit_card'
+  | 'student_loan'
+  | 'auto_loan'
+  | 'mortgage'
+  | 'personal_loan'
+  | 'other_debt'
+
+export interface NWItem {
+  id: string
+  name: string
+  kind: 'asset' | 'liability'
+  category: NWCategory
+  balanceCents: number
+  /** APY for savings accounts, APR for debts (%) */
+  ratePct?: number
+  /** monthly minimum payment for debts */
+  minPaymentCents?: number
+  /** optional savings target for cash accounts */
+  targetCents?: number
+  updatedAt: number
+}
+
+export interface NWSnapshot {
+  date: string
+  assetsCents: number
+  liabilitiesCents: number
+}
+
+export type FilingStatus = 'single' | 'mfj' | 'mfs' | 'hoh'
+
+export interface RothContribution {
+  id: string
+  taxYear: number
+  amountCents: number
+  /** YYYY-MM-DD */
+  date: string
+  note?: string
+}
+
+export interface RetirementProfile {
+  birthYear?: number
+  filingStatus: FilingStatus
+  magiCents?: number
+  earnedIncomeCents?: number
+  rothBalanceCents: number
+  expectedReturnPct: number
+  inflationPct: number
+  retireAge: number
+  annualContributionCents: number
+  currentTaxRatePct: number
+  retireTaxRatePct: number
+}
+
+export interface FiPlan {
+  currentAge?: number
+  /** overrides; when undefined they are derived from the rest of the app */
+  annualExpensesCents?: number
+  annualSavingsCents?: number
+  investedCents?: number
+  withdrawalRatePct: number
+  expectedReturnPct: number
+  inflationPct: number
+}
+
+export interface CustomMilestone {
+  id: string
+  title: string
+  done: boolean
+  doneAt?: number
+}
+
+export interface StoredChat {
+  /** API-format messages (kept so a conversation can continue) */
+  messages: unknown[]
+  updatedAt: number
+}
+
+export interface AppDataV2Extras {
+  portfolios: Portfolio[]
+  netWorth: { items: NWItem[]; snapshots: NWSnapshot[] }
+  retirement: { profile: RetirementProfile; contributions: RothContribution[] }
+  fi: FiPlan
+  milestones: { custom: CustomMilestone[]; achieved: Record<string, number> }
+  chat: StoredChat | null
+}
+
+export interface AISettings {
+  anthropicKey: string
+  model: string
+  shareAppData: boolean
+  webSearch: boolean
 }

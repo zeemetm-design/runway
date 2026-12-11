@@ -5,10 +5,11 @@ import { computeAllocation, efTargetCents, investPct, RISK_INVEST_PCT, RISK_LABE
 import { isVault } from '../lib/crypto'
 import { migrate, validateData } from '../lib/data'
 import { fmt } from '../lib/money'
-import { clearMarketCache } from '../lib/market'
+import { CoinGecko, Finnhub, TwelveData, clearMarketCache } from '../lib/market'
+import { AI_MODELS } from '../lib/ai/models'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { BUCKETS, bucketValue } from '../components/Donut'
-import { Banner, Button, Card, Field, ScreenHeader, Segmented, Select, Sheet, Slider, Toggle, inputCls } from '../components/ui'
+import { Banner, Button, Card, ExtLink, Field, PageHeader, Segmented, Select, Sheet, Slider, Toggle, inputCls } from '../components/ui'
 import { RISK_INFO } from './Onboarding'
 
 const CURRENCIES = ['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'INR', 'JPY', 'MXN']
@@ -50,6 +51,7 @@ export function Settings() {
   }, [])
 
   const set = (patch: Partial<typeof s>) => update((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
+  const setAi = (patch: Partial<typeof s.ai>) => update((d) => ({ ...d, settings: { ...d.settings, ai: { ...d.settings.ai, ...patch } } }))
 
   const sampleIncome = data.checkIns[0]?.incomeCents ?? 100000
   const preview = useMemo(
@@ -59,7 +61,8 @@ export function Settings() {
 
   async function exportBackup(encrypted: boolean) {
     const date = new Date().toISOString().slice(0, 10)
-    const text = encrypted ? JSON.stringify(await store.exportVault()) : JSON.stringify(data, null, 2)
+    // The readable export never includes API keys.
+    const text = encrypted ? JSON.stringify(await store.exportVault()) : JSON.stringify(stripSecrets(data), null, 2)
     const ok = await shareOrDownload(`runway-backup-${date}${encrypted ? '' : '-UNENCRYPTED'}.json`, text)
     if (ok) {
       set({ lastBackupAt: Date.now() })
@@ -90,7 +93,7 @@ export function Settings() {
 
   return (
     <div>
-      <ScreenHeader title="Settings" />
+      <PageHeader title="Settings" subtitle="Budget rules, connections, security and backups" />
 
       <Group title="Budget rules">
         <Field label={`Emergency fund target: ${s.efTargetMonths} months (${fmt(efTargetCents(data.expenses, s.efTargetMonths), cur, true)})`}>
@@ -196,31 +199,83 @@ export function Settings() {
         <p className="mt-3 text-sm text-zinc-500">Your data is encrypted on this device with a key made from your PIN. That keeps casual snoopers out, but it isn’t bank-grade security. The app never asks for bank logins or account numbers.</p>
       </Group>
 
-      <Group title="Market data">
-        {s.apiKey ? (
-          <div className="flex items-center justify-between">
-            <span>
-              <span className="block font-medium">Finnhub key saved</span>
-              <span className="font-mono text-sm text-zinc-500">••••{s.apiKey.slice(-4)}</span>
-            </span>
-            <Button
-              variant="danger"
-              onClick={() => {
-                set({ apiKey: '' })
-                clearMarketCache()
-              }}
-            >
-              Remove
-            </Button>
-          </div>
-        ) : (
-          <p className="text-sm text-zinc-500">No API key yet. Add one from the Invest tab to see live prices.</p>
-        )}
+      <Group title="Data connections">
+        <p className="mb-4 text-sm text-zinc-500">All optional and free. Keys are stored encrypted on this device and sent only to the matching provider. Only ticker symbols are sent, never your amounts.</p>
+        <KeyField
+          name="Finnhub"
+          purpose="Stock & ETF quotes, market status, news and company data"
+          signup="https://finnhub.io/register"
+          value={s.apiKey}
+          onSave={(apiKey) => {
+            set({ apiKey })
+            clearMarketCache()
+          }}
+          test={async (k) => {
+            const q = await new Finnhub(k).quote('SPY', true)
+            return `Works. SPY is $${q.data.price.toFixed(2)}.`
+          }}
+        />
+        <KeyField
+          name="Twelve Data"
+          purpose="Historical price charts and the portfolio benchmark comparison"
+          signup="https://twelvedata.com/pricing"
+          value={s.twelveDataKey}
+          onSave={(twelveDataKey) => set({ twelveDataKey })}
+          test={async (k) => {
+            const r = await new TwelveData(k).daily('SPY', 5)
+            return `Works. Latest SPY close $${r.data[r.data.length - 1]?.close.toFixed(2) ?? '?'}.`
+          }}
+        />
+        <KeyField
+          name="CoinGecko demo key"
+          purpose="Raises crypto rate limits (crypto prices already work without a key)"
+          signup="https://www.coingecko.com/en/developers/dashboard"
+          value={s.coingeckoKey}
+          onSave={(coingeckoKey) => set({ coingeckoKey })}
+          test={async (k) => {
+            const r = await new CoinGecko(k).chart('bitcoin', 1)
+            return r.data.length ? 'Works.' : 'Connected, but no data returned.'
+          }}
+        />
+      </Group>
+
+      <Group title="AI assistant">
+        <p className="mb-4 text-sm text-zinc-500">
+          The assistant uses your own Anthropic API key (usage is billed to your Anthropic account). Questions go directly from this device to Anthropic. Without a key, the assistant works as an offline guide to the app and its lessons.
+        </p>
+        <KeyField
+          name="Anthropic API key"
+          purpose="Turns on the full AI assistant"
+          signup="https://console.anthropic.com/settings/keys"
+          value={s.ai.anthropicKey}
+          onSave={(anthropicKey) => setAi({ anthropicKey })}
+          test={async (k) => {
+            const [{ default: Anthropic }, { friendlyError }] = await Promise.all([import('@anthropic-ai/sdk'), import('../lib/ai/assistant')])
+            const client = new Anthropic({ apiKey: k, dangerouslyAllowBrowser: true, maxRetries: 0 })
+            try {
+              const m = await client.models.retrieve(s.ai.model)
+              return `Works. ${m.display_name} is available.`
+            } catch (e) {
+              throw new Error(friendlyError(e).replace(' Check it in Settings.', ' Check that you copied the whole key.'))
+            }
+          }}
+        />
+        <Field label="Model" hint="Opus 5.5 gives the best answers. Sonnet and Haiku are faster and cost less.">
+          {(id) => <Select id={id} value={s.ai.model} onChange={(model) => setAi({ model })} options={AI_MODELS} />}
+        </Field>
+        <ToggleRow label="Web search" text="Lets the assistant search the web for recent news and facts, with cited sources." checked={s.ai.webSearch} onChange={(webSearch) => setAi({ webSearch })} />
+        <ToggleRow
+          label="Share my Runway numbers"
+          text="When a question depends on your situation, the assistant may read a summary of your budget, balances, debts, portfolios and plans. Off by default."
+          checked={s.ai.shareAppData}
+          onChange={(shareAppData) => setAi({ shareAppData })}
+        />
+        <p className="mt-3 text-xs text-zinc-500">If the selected model declines a request for safety reasons, Anthropic may automatically retry it on another Claude model (server-side fallback). Conversations are saved encrypted on this device; start a new chat to clear one.</p>
       </Group>
 
       <Group title="Backup">
         <p className="mb-3 text-sm text-zinc-500">
-          Data lives only on this phone. Deleting the app or clearing website data erases it, so save a backup to Files or iCloud Drive now and then.
+          Data lives only on this device. Deleting the app or clearing website data erases it, so save a backup to Files or iCloud Drive now and then.
           {s.lastBackupAt ? ` Last backup: ${new Date(s.lastBackupAt).toLocaleDateString()}.` : ' You haven’t made a backup yet.'}
         </p>
         <div className="grid gap-3">
@@ -249,7 +304,7 @@ export function Settings() {
         </Button>
       </Group>
 
-      <p className="pb-6 text-center text-xs text-zinc-500">Runway · private, on-device · v1.0</p>
+      <p className="pb-6 text-center text-xs text-zinc-500">Runway · private, on-device · v2.0</p>
 
       <ChangePinSheet open={pinOpen} onClose={() => setPinOpen(false)} />
 
@@ -275,7 +330,17 @@ export function Settings() {
               className="mt-4 w-full"
               onClick={() => {
                 const d = importing.data
-                update(() => d)
+                // Keep current API keys when the backup has none (readable backups never include them).
+                update((cur) => ({
+                  ...d,
+                  settings: {
+                    ...d.settings,
+                    apiKey: d.settings.apiKey || cur.settings.apiKey,
+                    twelveDataKey: d.settings.twelveDataKey || cur.settings.twelveDataKey,
+                    coingeckoKey: d.settings.coingeckoKey || cur.settings.coingeckoKey,
+                    ai: { ...d.settings.ai, anthropicKey: d.settings.ai.anthropicKey || cur.settings.ai.anthropicKey },
+                  },
+                }))
                 setImporting(null)
                 toast('Backup restored')
               }}
@@ -285,6 +350,78 @@ export function Settings() {
           </>
         )}
       </Sheet>
+    </div>
+  )
+}
+
+/** Copy of the data without API keys, for readable exports. */
+export function stripSecrets(d: AppData): AppData {
+  return { ...d, settings: { ...d.settings, apiKey: '', twelveDataKey: '', coingeckoKey: '', ai: { ...d.settings.ai, anthropicKey: '' } } }
+}
+
+function ToggleRow({ label, text, checked, onChange }: { label: string; text: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-4">
+      <span>
+        <span className="block font-medium">{label}</span>
+        <span className="text-sm text-zinc-500">{text}</span>
+      </span>
+      <Toggle checked={checked} onChange={onChange} label={label} />
+    </div>
+  )
+}
+
+function KeyField({ name, purpose, signup, value, onSave, test }: { name: string; purpose: string; signup: string; value: string; onSave: (v: string) => void; test: (k: string) => Promise<string> }) {
+  const [draft, setDraft] = useState('')
+  const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function save() {
+    const k = draft.trim()
+    if (!k) return
+    setBusy(true)
+    setStatus(null)
+    try {
+      const msg = await test(k)
+      onSave(k)
+      setDraft('')
+      setStatus({ ok: true, msg })
+    } catch (e) {
+      setStatus({ ok: false, msg: e instanceof Error ? e.message : 'That key didn’t work.' })
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="mb-5 border-b border-zinc-100 pb-5 last:mb-0 last:border-0 last:pb-0 dark:border-zinc-800">
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <span>
+          <span className="block font-medium">{name}</span>
+          <span className="text-sm text-zinc-500">{purpose}</span>
+        </span>
+        {value ? <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Connected</span> : <ExtLink href={signup} className="shrink-0 text-sm">Get a free key</ExtLink>}
+      </div>
+      {value ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-sm text-zinc-500">••••{value.slice(-4)}</span>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => {
+              onSave('')
+              setStatus(null)
+            }}
+          >
+            Remove
+          </Button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <input className={inputCls} type="password" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste key" aria-label={`${name} key`} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} maxLength={200} />
+          <Button variant="secondary" disabled={!draft.trim() || busy} onClick={save}>
+            {busy ? 'Testing…' : 'Save'}
+          </Button>
+        </div>
+      )}
+      {status && <p className={status.ok ? 'mt-2 text-sm text-emerald-700 dark:text-emerald-400' : 'mt-2 text-sm text-red-600'}>{status.msg}</p>}
     </div>
   )
 }

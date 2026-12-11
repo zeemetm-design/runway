@@ -1,9 +1,11 @@
 import type { AppData, CheckIn, Goal } from '../types'
 import { weekKey } from './weeks'
 
+export const DEFAULT_AI_MODEL = 'claude-opus-5-5'
+
 export function defaultData(now = new Date()): AppData {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     onboardingComplete: false,
     startWeekKey: weekKey(now, 1),
     settings: {
@@ -16,6 +18,9 @@ export function defaultData(now = new Date()): AppData {
       investPctOverride: null,
       risk: 'balanced',
       apiKey: '',
+      twelveDataKey: '',
+      coingeckoKey: '',
+      ai: { anthropicKey: '', model: DEFAULT_AI_MODEL, shareAppData: false, webSearch: true },
     },
     expenses: [],
     goals: [],
@@ -23,6 +28,24 @@ export function defaultData(now = new Date()): AppData {
     skippedWeeks: [],
     balances: { emergencyFundCents: 0, savingsCents: 0, investingPoolCents: 0, investedTotalCents: 0 },
     watchlist: [],
+    portfolios: [],
+    netWorth: { items: [], snapshots: [] },
+    retirement: {
+      profile: {
+        filingStatus: 'single',
+        rothBalanceCents: 0,
+        expectedReturnPct: 7,
+        inflationPct: 3,
+        retireAge: 60,
+        annualContributionCents: 0,
+        currentTaxRatePct: 12,
+        retireTaxRatePct: 12,
+      },
+      contributions: [],
+    },
+    fi: { withdrawalRatePct: 4, expectedReturnPct: 7, inflationPct: 3 },
+    milestones: { custom: [], achieved: {} },
+    chat: null,
   }
 }
 
@@ -30,12 +53,30 @@ export function defaultData(now = new Date()): AppData {
 export function migrate(raw: unknown): AppData {
   const base = defaultData()
   const d = (raw ?? {}) as Partial<AppData>
+  const settings = { ...base.settings, ...(d.settings ?? {}) }
+  settings.ai = { ...base.settings.ai, ...(d.settings?.ai ?? {}) }
   return {
     ...base,
     ...d,
-    settings: { ...base.settings, ...(d.settings ?? {}) },
+    settings,
     balances: { ...base.balances, ...(d.balances ?? {}) },
-    schemaVersion: 1,
+    // v1 -> v2: new sections start empty; every v1 field above is kept as-is
+    portfolios: Array.isArray(d.portfolios) ? d.portfolios : [],
+    netWorth: {
+      items: Array.isArray(d.netWorth?.items) ? d.netWorth.items : [],
+      snapshots: Array.isArray(d.netWorth?.snapshots) ? d.netWorth.snapshots : [],
+    },
+    retirement: {
+      profile: { ...base.retirement.profile, ...(d.retirement?.profile ?? {}) },
+      contributions: Array.isArray(d.retirement?.contributions) ? d.retirement.contributions : [],
+    },
+    fi: { ...base.fi, ...(d.fi ?? {}) },
+    milestones: {
+      custom: Array.isArray(d.milestones?.custom) ? d.milestones.custom : [],
+      achieved: d.milestones?.achieved ?? {},
+    },
+    chat: d.chat ?? null,
+    schemaVersion: 2,
   }
 }
 
@@ -43,7 +84,7 @@ export function migrate(raw: unknown): AppData {
 export function validateData(x: unknown): string | null {
   if (!x || typeof x !== 'object') return 'Not a Runway backup.'
   const d = x as Record<string, unknown>
-  if (d.schemaVersion !== 1) return 'Unknown backup version.'
+  if (d.schemaVersion !== 1 && d.schemaVersion !== 2) return 'Unknown backup version.'
   for (const k of ['expenses', 'goals', 'checkIns'] as const) {
     if (!Array.isArray(d[k])) return `Backup is missing “${k}”.`
   }

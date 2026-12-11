@@ -7,18 +7,14 @@ import { defaultData, migrate } from './lib/data'
 import { kvClear, kvGet, kvSet } from './lib/db'
 import { clearMarketCache } from './lib/market'
 import { weekKey } from './lib/weeks'
+import { navigate } from './lib/router'
 import { PinPad } from './components/PinPad'
 import { Banner, Button, Confetti, Icon, cx } from './components/ui'
 import { Onboarding } from './screens/Onboarding'
-import { Home } from './screens/Home'
-import { Bills } from './screens/Bills'
-import { Goals } from './screens/Goals'
-import { Invest } from './screens/Invest'
-import { Settings } from './screens/Settings'
 import { CheckInSheet } from './screens/CheckIn'
+import { Shell } from './Shell'
 
 type Phase = 'loading' | 'welcome' | 'create' | 'confirm' | 'locked' | 'unlocked'
-type Tab = 'home' | 'bills' | 'goals' | 'invest' | 'settings'
 
 const LOCKOUT_KEY = 'runway.lockout'
 const readLockout = (): { fails: number; until: number } => {
@@ -39,7 +35,6 @@ export default function App() {
   const [firstPin, setFirstPin] = useState('')
   const [lockout, setLockout] = useState(readLockout)
   const [hidden, setHidden] = useState(false)
-  const [tab, setTab] = useState<Tab>('home')
   const [toasts, setToasts] = useState<Toast[]>([])
   const [confetti, setConfetti] = useState(0)
   const [checkInWeek, setCheckInWeek] = useState<string | null>(null)
@@ -94,7 +89,7 @@ export default function App() {
       dataRef.current = null
       setData(null)
       setCheckInWeek(null)
-      setTab('home')
+      navigate('/', { replace: true })
       setPhase('locked')
     })
   }, [saveNow])
@@ -197,7 +192,7 @@ export default function App() {
               localStorage.removeItem(LOCKOUT_KEY)
               setData(null)
               setVault(null)
-              setTab('home')
+              navigate('/', { replace: true })
               setPhase('welcome')
             },
           }
@@ -285,28 +280,20 @@ export default function App() {
         {!data.onboardingComplete ? (
           <Onboarding />
         ) : (
-          <>
-            <main className="mx-auto max-w-lg px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-              {tab === 'home' && backupDue && (
+          <Shell
+            banner={
+              backupDue ? (
                 <div className="mb-4">
-                  <Banner>
-                    💾 It’s been a while since your last backup.{' '}
-                    <button type="button" className="font-semibold underline" onClick={() => setTab('settings')}>
+                  <Banner tone="warn">
+                    It’s been a while since your last backup.{' '}
+                    <button type="button" className="font-semibold underline" onClick={() => navigate('/settings')}>
                       Back up now
                     </button>
                   </Banner>
                 </div>
-              )}
-              <div key={tab} className="page-in">
-                {tab === 'home' && <Home />}
-                {tab === 'bills' && <Bills />}
-                {tab === 'goals' && <Goals />}
-                {tab === 'invest' && <Invest />}
-                {tab === 'settings' && <Settings />}
-              </div>
-            </main>
-            <TabBar tab={tab} onChange={setTab} />
-          </>
+              ) : null
+            }
+          />
         )}
         <CheckInSheet weekKey={checkInWeek} onClose={() => setCheckInWeek(null)} />
       </StoreContext.Provider>
@@ -318,7 +305,7 @@ export default function App() {
       <div className={cx('transition-[filter] duration-150', hidden && phase === 'unlocked' && 'blur-xl')}>{body}</div>
       {hidden && phase === 'unlocked' && <div className="fixed inset-0 z-[70] bg-zinc-50/80 dark:bg-zinc-950/80" />}
       <Confetti run={confetti} />
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-50 flex flex-col items-center gap-2 px-4" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-50 lg:bottom-6 lg:left-60 flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="toast-in pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
             <span>{t.message}</span>
@@ -349,51 +336,19 @@ export default function App() {
   )
 }
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'bills', label: 'Bills', icon: 'bills' },
-  { id: 'goals', label: 'Goals', icon: 'goals' },
-  { id: 'invest', label: 'Invest', icon: 'invest' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
-]
-
-function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
-  return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-950/85" aria-label="Main">
-      <ul className="mx-auto flex max-w-lg">
-        {TABS.map((t) => (
-          <li key={t.id} className="flex-1">
-            <button
-              type="button"
-              aria-current={tab === t.id ? 'page' : undefined}
-              onClick={() => {
-                onChange(t.id)
-                window.scrollTo({ top: 0 })
-              }}
-              className={cx('tap flex w-full flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] font-medium', tab === t.id ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500')}
-            >
-              <Icon name={t.icon} className="size-6" />
-              {t.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  )
-}
-
 function Welcome({ onStart, hint }: { onStart: () => void; hint: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col justify-between bg-gradient-to-b from-emerald-50 to-zinc-50 px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+4rem)] dark:from-emerald-950/40 dark:to-zinc-950">
       <div>
         <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-20 rounded-[22px] shadow-xl shadow-emerald-700/20" />
         <h1 className="mt-6 text-4xl font-bold tracking-tight">Runway</h1>
-        <p className="mt-2 text-lg text-zinc-600 dark:text-zinc-400">A weekly money check-in on your way to financial independence.</p>
+        <p className="mt-2 text-lg text-zinc-600 dark:text-zinc-400">Your private home base for budgeting, investing and financial independence.</p>
         <ul className="mt-8 space-y-4">
           {[
             ['🔒', 'Private by design', 'Everything stays encrypted on this phone. No accounts, no bank logins, no servers.'],
             ['🗓️', 'Once a week', 'Tell it what you earned and it splits the money across bills, goals, savings and investing.'],
-            ['📈', 'Invest with a plan', 'Simple, low-cost fund ideas matched to your style.'],
+            ['📈', 'Invest with a plan', 'Portfolios, markets and low-cost fund ideas, with every data source labelled.'],
+            ['🧭', 'Plan for independence', 'FI calculator, net worth, Roth IRA rules, savings rates and an AI guide.'],
           ].map(([e, t, d]) => (
             <li key={t} className="flex gap-4">
               <span className="text-2xl">{e}</span>

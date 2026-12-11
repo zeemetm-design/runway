@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bar, BarChart, Cell, XAxis } from 'recharts'
+import { Bar, BarChart, Cell, ResponsiveContainer, XAxis } from 'recharts'
 import type { CheckIn } from '../types'
 import { useStore } from '../store'
 import { efTargetCents } from '../lib/budget'
@@ -40,7 +40,7 @@ export function Home() {
 
   return (
     <div>
-      <ScreenHeader subtitle={greet} title="Your week" />
+      <ScreenHeader subtitle={greet} title="This week" />
 
       {missing.length > 0 && (
         <Card className="mb-4">
@@ -118,8 +118,9 @@ export function Home() {
             <span className="text-sm text-zinc-500">avg {fmt(avg, cur, true)}/wk</span>
           </div>
           <p className="sr-only">Weekly income for the last {recent.length} weeks: {recent.map((c) => `${weekLabel(c.weekKey)} ${fmt(c.incomeCents, cur, true)}`).join(', ')}</p>
-          <div aria-hidden="true" className="overflow-hidden">
-            <BarChart width={Math.min(window.innerWidth - 72, 440)} height={120} data={recent.map((c) => ({ k: c.weekKey, v: c.incomeCents / 100, label: parseKey(c.weekKey).getDate() }))} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+          <div aria-hidden="true" className="h-[120px] overflow-hidden">
+            <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={recent.map((c) => ({ k: c.weekKey, v: c.incomeCents / 100, label: parseKey(c.weekKey).getDate() }))} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
               <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#a1a1aa' }} />
               <Bar dataKey="v" radius={[6, 6, 6, 6]} maxBarSize={28} isAnimationActive={false}>
                 {recent.map((c) => (
@@ -127,6 +128,7 @@ export function Home() {
                 ))}
               </Bar>
             </BarChart>
+            </ResponsiveContainer>
           </div>
         </Card>
       )}
