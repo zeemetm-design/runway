@@ -46,6 +46,18 @@ export function fmt(cents: number, currency = 'USD', noCents = false): string {
   return f.format((noCents ? Math.round(cents / 100) * 100 : cents) / 100)
 }
 
+/**
+ * Format to fit a space of about `maxChars` characters: exact with cents when it fits, then whole units,
+ * then compact ("$1.2B"). Use for big headline numbers; pair with the exact figure in a title/aria-label.
+ */
+export function fmtFit(cents: number, currency = 'USD', maxChars = 12): string {
+  const exact = fmt(cents, currency)
+  if (exact.length <= maxChars) return exact
+  const whole = fmt(cents, currency, true)
+  if (whole.length <= maxChars) return whole
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(cents / 100)
+}
+
 export const FREQ_PER_WEEK: Record<Frequency, number> = {
   weekly: 1,
   biweekly: 1 / 2,

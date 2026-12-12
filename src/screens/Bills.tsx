@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Category, Expense } from '../types'
 import { useStore } from '../store'
 import { IRREGULAR_FREQUENCIES, fixedMonthlyCents, fixedWeeklyCents, sinkingWeeklyCents } from '../lib/budget'
-import { FREQ_LABEL, fmt, weeklyEquivalent } from '../lib/money'
+import { FREQ_LABEL, fmt, fmtFit, weeklyEquivalent } from '../lib/money'
 import { Button, Card, IconButton, ScreenHeader, Sheet, cx } from '../components/ui'
 import { CATEGORY_LABEL, ExpenseEditor, newExpense } from '../components/Editors'
 
@@ -44,11 +44,11 @@ export function Bills() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <div className="text-xs font-medium uppercase tracking-wide text-blue-100">Per week</div>
-            <div className="text-[clamp(1.25rem,7.2vw,1.875rem)] font-bold leading-tight tabular-nums">{fmt(fixedWeeklyCents(data.expenses), cur)}</div>
+            <div className="text-[clamp(1.25rem,7.2vw,1.875rem)] font-bold leading-tight tabular-nums" aria-label={fmt(fixedWeeklyCents(data.expenses), cur)}>{fmtFit(fixedWeeklyCents(data.expenses), cur, 11)}</div>
           </div>
           <div>
             <div className="text-xs font-medium uppercase tracking-wide text-blue-100">Per month</div>
-            <div className="text-[clamp(1.25rem,7.2vw,1.875rem)] font-bold leading-tight tabular-nums">{fmt(fixedMonthlyCents(data.expenses), cur)}</div>
+            <div className="text-[clamp(1.25rem,7.2vw,1.875rem)] font-bold leading-tight tabular-nums" aria-label={fmt(fixedMonthlyCents(data.expenses), cur)}>{fmtFit(fixedMonthlyCents(data.expenses), cur, 11)}</div>
           </div>
         </div>
       </Card>
@@ -108,7 +108,7 @@ export function Bills() {
                       </span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block font-semibold tabular-nums">{fmt(Math.round(weeklyEquivalent(e.amountCents, e.frequency)), cur)}</span>
+                      <span className="block font-semibold tabular-nums">{fmtFit(Math.round(weeklyEquivalent(e.amountCents, e.frequency)), cur, 12)}</span>
                       <span className="text-xs text-zinc-500">/ week</span>
                     </span>
                   </button>

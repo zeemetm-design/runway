@@ -3,7 +3,7 @@ import type { AppData, Risk } from '../types'
 import { useStore } from '../store'
 import { computeAllocation, efTargetCents, investPct, RISK_INVEST_PCT, RISK_LABEL } from '../lib/budget'
 import { isVault } from '../lib/crypto'
-import { migrateWithNotes, validateData } from '../lib/data'
+import { changeWeekStart, migrateWithNotes, validateData } from '../lib/data'
 import { fmt } from '../lib/money'
 import { CoinGecko, Finnhub, TwelveData, clearMarketCache } from '../lib/market'
 import { AI_MODELS } from '../lib/ai/models'
@@ -185,12 +185,12 @@ export function Settings() {
           )}
         </Field>
         <Field label="Currency">{(id) => <Select id={id} value={s.currency} onChange={(currency) => set({ currency })} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />}</Field>
-        <Field label="Week starts on" hint="Changing this affects which week future check-ins belong to.">
+        <Field label="Week starts on" hint="Past check-ins stay with the same weeks; only the day each week starts on changes.">
           {() => (
             <Segmented<0 | 1>
               label="Week starts on"
               value={s.weekStartsOn}
-              onChange={(weekStartsOn) => set({ weekStartsOn })}
+              onChange={(weekStartsOn) => update((d) => changeWeekStart(d, weekStartsOn))}
               options={[
                 { value: 1, label: 'Monday' },
                 { value: 0, label: 'Sunday' },

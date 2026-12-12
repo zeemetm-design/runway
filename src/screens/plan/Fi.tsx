@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { FiPlan } from '../../types'
 import { useStore } from '../../store'
-import { fmt } from '../../lib/money'
+import { MAX_CENTS, fmt } from '../../lib/money'
 import { overview } from '../../lib/finance/overview'
 import { coastFiNumber, savingsRateTable, yearsToFi } from '../../lib/finance/fi'
 import { Button, Card, Collapsible, DataBadge, Disclaimer, Field, MoneyInput, NumberInput, PageHeader, ProgressBar, SectionTitle, Slider, Stat, cx } from '../../components/ui'
@@ -45,13 +45,13 @@ export function FiCalculator() {
           <SectionTitle>Your numbers</SectionTitle>
           <Field label="Current age">{(id) => <NumberInput id={id} value={age ?? null} onChange={(v) => set({ currentAge: v ?? undefined })} min={0} max={100} decimals={false} placeholder="30" />}</Field>
           <Field label="Yearly spending in retirement" hint={`Default ${SOURCE_NOTE[ov.expensesSource]}${ov.expensesSource === 'bills' ? ' (bills × 12; add other spending for a truer number)' : ''}.`}>
-            {(id) => <MoneyInput key={`e${fi.annualExpensesCents === undefined}`} id={id} cents={ov.annualExpensesCents || null} onChange={(c) => set({ annualExpensesCents: c ?? undefined })} />}
+            {(id) => <MoneyInput key={`e${fi.annualExpensesCents === undefined}`} id={id} cents={Math.min(MAX_CENTS, ov.annualExpensesCents) || null} onChange={(c) => set({ annualExpensesCents: c ?? undefined })} />}
           </Field>
           <Field label="Yearly savings & investing" hint={`Default ${SOURCE_NOTE[ov.savingsSource]}.`}>
-            {(id) => <MoneyInput key={`s${fi.annualSavingsCents === undefined}`} id={id} cents={ov.annualSavingsCents || null} onChange={(c) => set({ annualSavingsCents: c ?? undefined })} />}
+            {(id) => <MoneyInput key={`s${fi.annualSavingsCents === undefined}`} id={id} cents={Math.min(MAX_CENTS, ov.annualSavingsCents) || null} onChange={(c) => set({ annualSavingsCents: c ?? undefined })} />}
           </Field>
           <Field label="Invested today" hint={fi.investedCents === undefined ? 'From brokerage & retirement accounts plus real portfolios.' : 'Your entry.'}>
-            {(id) => <MoneyInput key={`i${fi.investedCents === undefined}`} id={id} cents={ov.investedCents || null} onChange={(c) => set({ investedCents: c ?? undefined })} />}
+            {(id) => <MoneyInput key={`i${fi.investedCents === undefined}`} id={id} cents={Math.min(MAX_CENTS, ov.investedCents) || null} onChange={(c) => set({ investedCents: c ?? undefined })} />}
           </Field>
           {(fi.annualExpensesCents !== undefined || fi.annualSavingsCents !== undefined || fi.investedCents !== undefined) && (
             <Button variant="ghost" size="sm" className="-mt-2 mb-3" onClick={() => set({ annualExpensesCents: undefined, annualSavingsCents: undefined, investedCents: undefined })}>

@@ -22,6 +22,17 @@ export function weekKey(d: Date, startsOn: 0 | 1): string {
   return toKey(weekStart(d, startsOn))
 }
 
+/**
+ * Move a week key to the start day of a new week setting, keeping it the same real week.
+ * Monday→Sunday shifts back one day (Mon 7th → Sun 6th); Sunday→Monday shifts forward one day.
+ */
+export function rekeyWeek(key: string, from: 0 | 1, to: 0 | 1): string {
+  if (from === to) return key
+  const d = parseKey(key)
+  d.setDate(d.getDate() + (to === 0 ? -1 : 1))
+  return toKey(d)
+}
+
 export function addWeeks(key: string, n: number): string {
   const d = parseKey(key)
   d.setDate(d.getDate() + n * 7)

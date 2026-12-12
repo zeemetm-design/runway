@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useStore } from '../store'
-import { fmt } from '../lib/money'
+import { fmt, fmtFit } from '../lib/money'
 import { navigate } from '../lib/router'
 import { weekKey, weekLabel } from '../lib/weeks'
 import { overview } from '../lib/finance/overview'
@@ -46,7 +46,7 @@ export function Dashboard() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3 [&>*]:min-w-0">
         {/* This week */}
         <Card className="lg:col-span-2">
           {thisWeek ? (
@@ -60,8 +60,8 @@ export function Dashboard() {
               >
                 {weekLabel(nowKey)}
               </SectionTitle>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-semibold tabular-nums tracking-tight">{fmt(thisWeek.incomeCents, cur)}</span>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-3xl font-semibold tabular-nums tracking-tight" aria-label={fmt(thisWeek.incomeCents, cur)}>{fmtFit(thisWeek.incomeCents, cur, 14)}</span>
                 <span className="text-sm text-zinc-500">income this week</span>
               </div>
               <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800" role="img" aria-label={BUCKETS.map((b) => `${b.label} ${fmt(bucketValue(thisWeek.allocation, b.key), cur)}`).join(', ')}>

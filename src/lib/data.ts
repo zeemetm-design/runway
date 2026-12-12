@@ -1,5 +1,5 @@
 import type { AppData, CheckIn, Goal } from '../types'
-import { weekKey } from './weeks'
+import { rekeyWeek, weekKey } from './weeks'
 import { repairData } from './sanitize'
 
 export const DEFAULT_AI_MODEL = 'claude-opus-5-5'
@@ -89,6 +89,20 @@ function mergeSchema(raw: unknown, base: AppData): AppData {
     },
     chat: d.chat ?? null,
     schemaVersion: 2,
+  }
+}
+
+/** Change the week start day, re-keying past weeks so a week that's already checked in isn't asked for again. */
+export function changeWeekStart(d: AppData, to: 0 | 1): AppData {
+  const from = d.settings.weekStartsOn
+  if (from === to) return d
+  const rk = (k: string) => rekeyWeek(k, from, to)
+  return {
+    ...d,
+    settings: { ...d.settings, weekStartsOn: to },
+    startWeekKey: rk(d.startWeekKey),
+    checkIns: d.checkIns.map((c) => ({ ...c, weekKey: rk(c.weekKey) })),
+    skippedWeeks: d.skippedWeeks.map(rk),
   }
 }
 

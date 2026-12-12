@@ -1,6 +1,6 @@
 import { useStore } from '../../store'
 import { efTargetCents, RISK_LABEL } from '../../lib/budget'
-import { fmt } from '../../lib/money'
+import { fmt, fmtFit } from '../../lib/money'
 import { navigate } from '../../lib/router'
 import { useEffect, useState } from 'react'
 import { usePrices, useProviders } from '../../lib/hooks'
@@ -132,7 +132,7 @@ export function Ideas() {
 
       <Card className="mb-4 border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white dark:from-emerald-700 dark:to-teal-800">
         <div className="text-xs font-medium uppercase tracking-wide text-emerald-100">Ready to invest</div>
-        <div className="text-4xl font-semibold tabular-nums tracking-tight">{fmt(pool, cur)}</div>
+        <div className="text-4xl font-semibold tabular-nums tracking-tight" aria-label={fmt(pool, cur)}>{fmtFit(pool, cur, 13)}</div>
         <div className="mt-1 text-sm text-emerald-50">
           {lastWeekInvest > 0 ? `+${fmt(lastWeekInvest, cur)} from your latest check-in · ` : ''}
           {fmt(data.balances.investedTotalCents, cur, true)} invested so far

@@ -141,3 +141,25 @@ describe('import fuzz (3,000 corrupted backups)', () => {
     }
   })
 })
+
+describe('week start change', () => {
+  it('keeps a checked-in week checked in after switching Monday→Sunday→Monday', async () => {
+    const { changeWeekStart } = await import('./data')
+    const { weekKey } = await import('./weeks')
+    const sat = new Date(2026, 11, 12)
+    let d = realistic()
+    const k = weekKey(sat, 1)
+    d = { ...d, checkIns: [{ ...d.checkIns[0], weekKey: k }], skippedWeeks: ['2026-11-30'], startWeekKey: '2026-11-02' }
+    const sun = changeWeekStart(d, 0)
+    expect(sun.checkIns[0].weekKey).toBe(weekKey(sat, 0))
+    expect(sun.skippedWeeks).toEqual(['2026-11-29'])
+    expect(sun.startWeekKey).toBe('2026-11-01')
+    const mon = changeWeekStart(sun, 1)
+    expect(viaJson(mon)).toEqual(viaJson(d))
+    // every day of the week maps to the re-keyed week
+    for (let i = 0; i < 6; i++) {
+      const day = new Date(2026, 11, 7 + i) // Mon..Sat
+      expect(weekKey(day, 0)).toBe(i === 6 ? '2026-12-13' : '2026-12-06')
+    }
+  })
+})
