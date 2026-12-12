@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { MAX_CENTS, centsToInput, toCents } from '../lib/money'
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -368,8 +368,17 @@ export function Segmented<T extends string | number>({ value, onChange, options,
 
 /** Route-linked sub navigation (pill tabs). */
 export function Tabs({ items, active, onSelect }: { items: { id: string; label: string }[]; active: string; onSelect: (id: string) => void }) {
+  const ref = useRef<HTMLElement>(null)
+  // Keep the current tab in view when the row is wider than the screen (e.g. Plan on a small phone).
+  useEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    const nav = ref.current
+    if (!el || !nav || nav.scrollWidth <= nav.clientWidth) return
+    const left = el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2
+    nav.scrollTo({ left: Math.max(0, left), behavior: 'auto' })
+  }, [active])
   return (
-    <nav aria-label="Section" className="-mx-1 mb-5 flex gap-1 overflow-x-auto px-1 pb-1">
+    <nav ref={ref} aria-label="Section" className="no-scrollbar -mx-4 mb-5 flex gap-1 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-1.5rem),transparent)] sm:mx-0 sm:px-0 sm:[mask-image:none]">
       {items.map((t) => (
         <button
           key={t.id}
@@ -377,7 +386,7 @@ export function Tabs({ items, active, onSelect }: { items: { id: string; label: 
           aria-current={active === t.id ? 'page' : undefined}
           onClick={() => onSelect(t.id)}
           className={cx(
-            'tap shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition',
+            'tap min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold transition',
             active === t.id ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-400 dark:hover:bg-zinc-800',
           )}
         >
@@ -396,9 +405,11 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cx('tap relative h-7 w-12 shrink-0 rounded-full transition', checked ? 'bg-emerald-500' : 'bg-zinc-300 dark:bg-zinc-700')}
+      className="tap group -my-2 -mr-1 inline-flex h-11 w-14 shrink-0 items-center justify-center rounded-full"
     >
-      <span className={cx('absolute top-0.5 size-6 rounded-full bg-white shadow transition-all', checked ? 'left-[22px]' : 'left-0.5')} />
+      <span className={cx('relative h-7 w-12 rounded-full transition', checked ? 'bg-emerald-500' : 'bg-zinc-300 dark:bg-zinc-700')}>
+        <span className={cx('absolute top-0.5 size-6 rounded-full bg-white shadow transition-all', checked ? 'left-[22px]' : 'left-0.5')} />
+      </span>
     </button>
   )
 }
@@ -532,7 +543,7 @@ export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => 
       <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
       <span className="flex-1">{msg}</span>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="shrink-0 font-semibold underline underline-offset-2">
+        <button type="button" onClick={onRetry} className="tap -my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-3 font-semibold underline underline-offset-2">
           Retry
         </button>
       )}

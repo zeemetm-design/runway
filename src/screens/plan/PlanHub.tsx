@@ -44,7 +44,7 @@ export function PlanHub() {
           <ProgressRing value={ov.fi.progressPct} size={92} stroke={8}>
             <span className="text-base font-semibold tabular-nums">{ov.fi.progressPct.toFixed(0)}%</span>
           </ProgressRing>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[11rem] flex-1">
             <div className="text-sm text-zinc-300">Progress to financial independence</div>
             {ov.annualExpensesCents > 0 ? (
               <>
@@ -57,7 +57,7 @@ export function PlanHub() {
               <div className="mt-1 text-sm text-zinc-300">Add your bills or yearly spending to calculate your FI number.</div>
             )}
           </div>
-          <Button variant="secondary" className="!bg-white/10 !text-white hover:!bg-white/20" onClick={() => navigate('/plan/fi')}>
+          <Button variant="secondary" className="w-full !bg-white/10 !text-white hover:!bg-white/20 sm:w-auto" onClick={() => navigate('/plan/fi')}>
             Open calculator
           </Button>
         </div>

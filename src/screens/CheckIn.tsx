@@ -75,9 +75,12 @@ function CheckInForm({ weekKey, existing, onDone }: { weekKey: string; existing:
           <Donut allocation={allocation} currency={cur} live />
         </div>
       )}
-      <Button className="w-full" disabled={income === null} onClick={confirm}>
-        {existing ? 'Save changes' : 'Confirm split'}
-      </Button>
+      {/* Pinned to the sheet's bottom edge so it's reachable without scrolling past the chart on small phones. */}
+      <div className="sticky -bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] -mx-5 mt-2 bg-zinc-50/95 px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 backdrop-blur sm:static sm:mx-0 sm:p-0 sm:pt-2 dark:bg-zinc-950/95">
+        <Button className="w-full" disabled={income === null} onClick={confirm}>
+          {existing ? 'Save changes' : 'Confirm split'}
+        </Button>
+      </div>
     </div>
   )
 }

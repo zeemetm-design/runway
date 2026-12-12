@@ -185,7 +185,7 @@ export function Ideas() {
                       {best.total}/100
                     </span>
                   </div>
-                  <button type="button" onClick={() => navigate(`/invest/stock/${best.symbol}`)} className="tap -mx-1 mt-1 rounded px-1 text-lg font-semibold hover:underline">
+                  <button type="button" onClick={() => navigate(`/invest/stock/${best.symbol}`)} className="tap -mx-1 mt-0.5 inline-flex min-h-11 items-center rounded px-1 text-lg font-semibold hover:underline">
                     {best.symbol}
                   </button>
                   <div className="text-sm text-zinc-500">{info.name}</div>

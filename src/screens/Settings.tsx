@@ -418,7 +418,7 @@ function KeyField({ name, purpose, signup, value, onSave, test }: { name: string
           <span className="block font-medium">{name}</span>
           <span className="text-sm text-zinc-500">{purpose}</span>
         </span>
-        {value ? <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Connected</span> : <ExtLink href={signup} className="shrink-0 text-sm">Get a free key</ExtLink>}
+        {value ? <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Connected</span> : <ExtLink href={signup} className="-my-2.5 min-h-11 shrink-0 text-sm">Get a free key</ExtLink>}
       </div>
       {value ? (
         <div className="flex items-center justify-between gap-3">
