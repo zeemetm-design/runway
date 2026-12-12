@@ -36,14 +36,14 @@ export function Bills() {
           </div>
           <div>
             <div className="text-xs font-medium uppercase tracking-wide text-blue-100">Per month</div>
-            <div className="text-3xl font-bold tabular-nums">{fmt(fixedMonthlyCents(data.expenses), cur, true)}</div>
+            <div className="text-3xl font-bold tabular-nums">{fmt(fixedMonthlyCents(data.expenses), cur)}</div>
           </div>
         </div>
       </Card>
 
       {groups.length === 0 && (
         <Card className="text-center">
-          <p className="text-zinc-500">No bills yet. Tap + to add rent, insurance, groceries and the rest.</p>
+          <p className="text-zinc-500">No expenses yet. Tap + to add rent, insurance, groceries and the rest.</p>
         </Card>
       )}
 

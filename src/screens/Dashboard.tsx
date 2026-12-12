@@ -77,7 +77,7 @@ export function Dashboard() {
                       <span className="size-2 rounded-full" style={{ background: b.color }} />
                       {b.label}
                     </span>
-                    <span className="font-semibold tabular-nums">{fmt(bucketValue(thisWeek.allocation, b.key), cur, true)}</span>
+                    <span className="font-semibold tabular-nums">{fmt(bucketValue(thisWeek.allocation, b.key), cur)}</span>
                   </li>
                 ))}
               </ul>

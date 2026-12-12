@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Cell, Pie, PieChart } from 'recharts'
 import type { Allocation, Bucket } from '../types'
-import { fmt, pct } from '../lib/money'
+import { exactPercents, fmt } from '../lib/money'
 import { cx } from './ui'
 
 export const BUCKETS: { key: Bucket; label: string; color: string }[] = [
@@ -16,13 +16,23 @@ export function bucketValue(a: Allocation, k: Bucket): number {
   return k === 'goals' ? a.goalsTotal : a[k]
 }
 
-export function Donut({ allocation, currency }: { allocation: Allocation; currency: string }) {
+/** `live`: the split changes as the user types, so draw instantly instead of animating. */
+export function Donut({ allocation, currency, live }: { allocation: Allocation; currency: string; live?: boolean }) {
   const [sel, setSel] = useState<Bucket | null>(null)
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  // Animate the first draw only; later updates (e.g. while typing an amount) redraw instantly
+  // so the ring never disappears mid-animation.
+  const [animate, setAnimate] = useState(!reduced && !live)
+  useEffect(() => {
+    const t = setTimeout(() => setAnimate(false), 750)
+    return () => clearTimeout(t)
+  }, [])
   const total = allocation.incomeCents
-  const rows = BUCKETS.map((b) => ({ ...b, value: bucketValue(allocation, b.key) }))
+  const values = BUCKETS.map((b) => bucketValue(allocation, b.key))
+  const pcts = exactPercents(values)
+  const rows = BUCKETS.map((b, i) => ({ ...b, value: values[i], pct: values[i] > 0 && pcts[i] === 0 ? '<1' : String(pcts[i]) }))
   const data = rows.filter((r) => r.value > 0)
-  const summary = rows.map((r) => `${r.label} ${fmt(r.value, currency)} (${pct(r.value, total)}%)`).join(', ')
+  const summary = rows.map((r) => `${r.label} ${fmt(r.value, currency)} (${r.pct}%)`).join(', ')
   const selected = rows.find((r) => r.key === sel)
 
   return (
@@ -41,7 +51,7 @@ export function Donut({ allocation, currency }: { allocation: Allocation; curren
             stroke="none"
             startAngle={90}
             endAngle={-270}
-            isAnimationActive={!reduced}
+            isAnimationActive={animate}
             animationDuration={700}
             onClick={(_, i) => setSel((s) => (data[i] && s !== data[i].key ? data[i].key : null))}
           >
@@ -53,8 +63,13 @@ export function Donut({ allocation, currency }: { allocation: Allocation; curren
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
             <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{selected ? selected.label : 'This week'}</div>
-            <div className="text-2xl font-bold tabular-nums">{fmt(selected ? selected.value : total, currency, true)}</div>
-            {selected && <div className="text-xs text-zinc-500">{pct(selected.value, total)}%</div>}
+            {(() => {
+              const v = selected ? selected.value : total
+              const t = fmt(v, currency, v >= 1_000_000) // whole dollars only for $10,000+
+              // Shrink long amounts so they always fit inside the ring (inner diameter ~136px).
+              return <div className={cx('max-w-[130px] font-bold tabular-nums leading-tight', t.length > 12 ? 'text-base' : t.length > 9 ? 'text-xl' : 'text-2xl')}>{t}</div>
+            })()}
+            {selected && <div className="text-xs text-zinc-500">{selected.pct}%</div>}
           </div>
         </div>
       </div>
@@ -68,7 +83,7 @@ export function Donut({ allocation, currency }: { allocation: Allocation; curren
                 <span className="flex justify-between gap-2">
                   <span className="font-medium">{r.label}</span>
                   <span className="tabular-nums font-semibold">
-                    {fmt(r.value, currency)} <span className="ml-1 text-xs font-normal text-zinc-500">{pct(r.value, total)}%</span>
+                    {fmt(r.value, currency)} <span className="ml-1 text-xs font-normal text-zinc-500">{r.pct}%</span>
                   </span>
                 </span>
                 {sel === r.key && allocation.why[r.key] && <span className="mt-0.5 block text-sm text-zinc-500">{allocation.why[r.key]}</span>}

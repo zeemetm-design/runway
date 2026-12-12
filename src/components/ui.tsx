@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { centsToInput, toCents } from '../lib/money'
+import { MAX_CENTS, centsToInput, toCents } from '../lib/money'
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ')
@@ -227,10 +227,14 @@ export function MoneyInput({
   symbol?: string
 }) {
   const [text, setText] = useState(cents ? centsToInput(cents) : '')
+  const invalid = text.trim() !== '' && toCents(text) === null
+  const msg = !invalid ? '' : /[-−]/.test(text) ? 'Amounts can’t be negative.' : /\d{13,}/.test(text.replace(/[,.\s]/g, '')) || (Number(text.replace(/[^0-9.]/g, '')) || 0) > MAX_CENTS / 100 ? 'That’s more than the $1 billion limit.' : 'Enter an amount like 1,250.00'
   return (
+    <div>
     <div
       className={cx(
-        'flex items-center rounded-xl border border-zinc-300 bg-white transition focus-within:border-emerald-500 focus-within:ring-4 focus-within:ring-emerald-500/15 dark:border-zinc-700 dark:bg-zinc-900',
+        'flex items-center rounded-xl border bg-white transition focus-within:ring-4 dark:bg-zinc-900',
+        invalid ? 'border-red-500 focus-within:ring-red-500/15' : 'border-zinc-300 focus-within:border-emerald-500 focus-within:ring-emerald-500/15 dark:border-zinc-700',
         large ? 'px-5 py-4' : 'px-3.5 py-2.5',
       )}
     >
@@ -242,14 +246,21 @@ export function MoneyInput({
         autoFocus={autoFocus}
         placeholder={placeholder}
         value={text}
-        maxLength={16}
+        maxLength={20}
+        aria-invalid={invalid || undefined}
         onChange={(e) => {
-          const t = e.target.value.replace(/[^0-9.,]/g, '')
+          const t = e.target.value.replace(/[^0-9.,\-−\s$]/g, '')
           setText(t)
           onChange(toCents(t))
         }}
         className={cx('w-full min-w-0 border-0 bg-transparent tabular-nums outline-none', large ? 'text-4xl font-semibold' : 'text-base')}
       />
+    </div>
+    {invalid && (
+      <p role="alert" className="mt-1.5 text-sm text-red-600 dark:text-red-400">
+        {msg}
+      </p>
+    )}
     </div>
   )
 }

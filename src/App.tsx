@@ -158,7 +158,7 @@ export default function App() {
 
   const toast = useCallback((message: string, undo?: () => void) => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t.slice(-2), { id, message, undo }])
+    setToasts([{ id, message, undo }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), undo ? 5000 : 3000)
   }, [])
 

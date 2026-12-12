@@ -72,7 +72,7 @@ function CheckInForm({ weekKey, existing, onDone }: { weekKey: string; existing:
               </Banner>
             </div>
           )}
-          <Donut allocation={allocation} currency={cur} />
+          <Donut allocation={allocation} currency={cur} live />
         </div>
       )}
       <Button className="w-full" disabled={income === null} onClick={confirm}>

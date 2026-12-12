@@ -44,8 +44,11 @@ body {
 .dark .prose-chat th, .dark .prose-chat td { border-color: rgb(255 255 255 / 0.12); }
 .prose-chat a { color: #059669; text-decoration: underline; text-underline-offset: 2px; }
 button, .tap { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-input, select, textarea { font-size: 16px; } /* stops iOS zoom on focus */
+/* At least 16px stops iOS zooming into a field on focus. In the base layer so size utilities (e.g. the large amount field) still apply. */
+@layer base { input, select, textarea { font-size: 16px; } }
 :focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }
+/* Text fields show their own focus ring on the field border; no second outline inside it. */
+input:not([type='range']):not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
 .recharts-wrapper *:focus { outline: none; }
 
 @keyframes shake { 0%,100% { transform: translateX(0) } 20%,60% { transform: translateX(-10px) } 40%,80% { transform: translateX(10px) } }
