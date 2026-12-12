@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { Goal } from '../types'
 import { useStore } from '../store'
-import { requiredWeekly } from '../lib/budget'
+import { goalPace, type GoalPace } from '../lib/budget'
 import { fmt, pct } from '../lib/money'
-import { shortDate, weeksUntil } from '../lib/weeks'
+import { parseKey, shortDate } from '../lib/weeks'
 import { Button, Card, Field, IconButton, MoneyInput, ProgressRing, ScreenHeader, Segmented, Sheet, cx } from '../components/ui'
 import { GoalForm, newGoal } from '../components/Editors'
 
@@ -15,7 +15,6 @@ export function Goals() {
   const [moveKey, setMoveKey] = useState(0)
   const cur = data.settings.currency
   const viewing = data.goals.find((g) => g.id === viewingId) ?? null
-  const lastAlloc = data.checkIns[0]?.allocation
   const order = { active: 0, paused: 1, completed: 2 }
   const goals = [...data.goals].sort((a, b) => order[a.status] - order[b.status] || a.priority - b.priority)
 
@@ -65,8 +64,7 @@ export function Goals() {
       <div className="space-y-3">
         {goals.map((g) => {
           const p = pct(g.savedCents, g.targetCents)
-          const req = requiredWeekly(g, new Date())
-          const behind = lastAlloc?.goals.find((x) => x.goalId === g.id)?.behind
+          const pace = goalPace(g, data.checkIns, new Date())
           return (
             <button key={g.id} type="button" onClick={() => setViewingId(g.id)} className={cx('tap w-full text-left', g.status === 'paused' && 'opacity-60')}>
               <Card className="flex items-center gap-4">
@@ -76,16 +74,14 @@ export function Goals() {
                     <span className="truncate text-lg font-semibold">{g.name}</span>
                     {g.status === 'completed' && <Badge tone="good">Done</Badge>}
                     {g.status === 'paused' && <Badge>Paused</Badge>}
-                    {g.status === 'active' && behind && <Badge tone="warn">Behind</Badge>}
+                    {pace.status === 'behind' && <Badge tone="warn">Behind</Badge>}
+                    {pace.status === 'on-track' && <Badge tone="good">On track</Badge>}
+                    {pace.status === 'overdue' && <Badge tone="warn">Past due</Badge>}
                   </div>
                   <div className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">
                     {fmt(g.savedCents, cur, true)} of {fmt(g.targetCents, cur, true)} · {p}%
                   </div>
-                  {g.status === 'active' && (
-                    <div className="mt-0.5 text-xs text-zinc-500">
-                      {g.targetDate ? `${fmt(req, cur)}/wk to hit ${shortDate(g.targetDate)} (${weeksUntil(g.targetDate, new Date())} wks)` : 'No deadline: gets a share of leftover goal money'}
-                    </div>
-                  )}
+                  {g.status === 'active' && <div className="mt-0.5 text-xs text-zinc-500">{paceText(g, pace, cur)}</div>}
                 </div>
               </Card>
             </button>
@@ -158,4 +154,26 @@ function Badge({ children, tone }: { children: React.ReactNode; tone?: 'good' | 
       {children}
     </span>
   )
+}
+
+const monthYear = (key: string) => parseKey(key).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+
+/** One line of deadline pacing for a goal card. */
+export function paceText(g: Goal, p: GoalPace, cur: string): string {
+  const eta = p.projectedDate ? ` · at your recent pace: ${monthYear(p.projectedDate)}` : ''
+  const weeks = p.weeksLeft === 1 ? '1 wk' : `${p.weeksLeft} wks`
+  switch (p.status) {
+    case 'overdue':
+      return `The target date (${shortDate(g.targetDate!)}) has passed with ${fmt(p.leftCents, cur)} to go. Pick a new date so it gets paced again.`
+    case 'behind':
+      return `Needs ${fmt(p.requiredWeeklyCents, cur)}/wk to hit ${shortDate(g.targetDate!)} (${weeks}); recent pace ${fmt(p.avgWeeklyCents, cur)}/wk.`
+    case 'on-track':
+      return `${fmt(p.requiredWeeklyCents, cur)}/wk to hit ${shortDate(g.targetDate!)} (${weeks})${eta}`
+    case 'not-started':
+      return `${fmt(p.requiredWeeklyCents, cur)}/wk to hit ${shortDate(g.targetDate!)} (${weeks}). Starts with your next check-in.`
+    case 'no-date':
+      return `No deadline: gets a share of leftover goal money${eta}`
+    default:
+      return ''
+  }
 }

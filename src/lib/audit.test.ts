@@ -54,6 +54,7 @@ function randomCase(r: () => number) {
   const settings = {
     ...d.settings,
     efPct: Math.floor(r() * 101),
+    efPriority: r() < 0.6,
     goalsCapPct: Math.floor(r() * 101),
     efTargetMonths: Math.floor(r() * 13),
     risk: (['conservative', 'balanced', 'growth'] as const)[Math.floor(r() * 3)],
@@ -123,5 +124,72 @@ describe('exact percentages', () => {
       if (v.some((x) => x > 0)) expect(p.reduce((a, b) => a + b, 0)).toBe(100)
       v.forEach((x, i) => x === 0 && expect(p[i]).toBe(0))
     }
+  })
+})
+
+describe('wealth-building rules', () => {
+  const d = defaultData()
+  const bills = (monthly: number): Expense[] => [{ id: 'r', name: 'Rent', amountCents: monthly, frequency: 'monthly', category: 'housing', active: true, createdAt: 0, updatedAt: 0 }]
+  const alloc = (income: number, ef: number, extra: Partial<typeof d.settings> = {}, expenses = bills(200_000)) =>
+    computeAllocation({ incomeCents: income, expenses, goals: [], balances: { ...d.balances, emergencyFundCents: ef }, settings: { ...d.settings, ...extra }, today })
+
+  it('builds a starter emergency fund first (at least 60% of what is left)', () => {
+    const a = alloc(150_000, 0) // bills ≈ $461.54/wk
+    const left = 150_000 - a.bills
+    expect(a.efStage).toBe('starter')
+    expect(a.emergencyFund).toBeGreaterThanOrEqual(Math.round(left * 0.6))
+    expect(total(a)).toBe(150_000)
+  })
+  it('invests at half the usual share until the fund is full, then the full share', () => {
+    const building = alloc(150_000, 300_000) // past the starter ($2,000), below target ($6,000)
+    const full = alloc(150_000, 600_000)
+    expect(building.efStage).toBe('building')
+    expect(full.efStage).toBe('funded')
+    expect(full.emergencyFund).toBe(0)
+    expect(building.investing).toBeLessThan(full.investing)
+    const legacy = alloc(150_000, 300_000, { efPriority: false })
+    expect(Math.abs(building.investing - Math.ceil(legacy.investing / 2))).toBeLessThanOrEqual(1) // half, never zero
+    expect(total(building)).toBe(150_000)
+  })
+  it('never tops the fund past its target', () => {
+    const a = alloc(10_000_000, 599_000)
+    expect(a.emergencyFund).toBe(1_000)
+  })
+  it('can be turned off (legacy split)', () => {
+    const a = alloc(150_000, 0, { efPriority: false })
+    expect(a.emergencyFund).toBe(Math.round(((150_000 - a.bills) * 40) / 100))
+  })
+  it('tracks the sinking-fund share of irregular bills inside bills', () => {
+    const ex: Expense[] = [...bills(200_000), { id: 'i', name: 'Car insurance', amountCents: 52_000, frequency: 'yearly', category: 'insurance', active: true, createdAt: 0, updatedAt: 0 }]
+    const a = alloc(150_000, 0, {}, ex)
+    expect(a.sinking).toBe(1_000) // $520/yr = $10/wk
+    expect(a.sinking!).toBeLessThanOrEqual(a.bills)
+    const short = alloc(10_000, 0, {}, ex)
+    expect(short.sinking!).toBeLessThanOrEqual(short.bills)
+  })
+})
+
+describe('goal pacing', () => {
+  const g = (p: Partial<Goal>): Goal => ({ id: 'g', name: 'Trip', emoji: '✈️', targetCents: 120_000, savedCents: 20_000, priority: 2, status: 'active', createdAt: 0, ...p })
+  const ci = (weekKey: string, cents: number) => ({ id: weekKey, weekKey, incomeCents: 0, createdAt: 0, allocation: { incomeCents: 0, bills: 0, goals: [{ goalId: 'g', name: 'Trip', emoji: '', cents, requiredCents: 0, behind: false }], goalsTotal: cents, emergencyFund: 0, savings: 0, investing: 0, shortfall: 0, why: {} as never } })
+  it('is on track when the recent pace finishes before the date', async () => {
+    const { goalPace } = await import('./budget')
+    const p = goalPace(g({ targetDate: '2027-06-01' }), [ci('2026-11-30', 10_000), ci('2026-11-23', 10_000)], today)
+    expect(p.status).toBe('on-track')
+    expect(p.leftCents).toBe(100_000)
+    expect(p.projectedDate! <= '2027-06-01').toBe(true)
+  })
+  it('is behind when the pace is too slow, and reports what is needed', async () => {
+    const { goalPace } = await import('./budget')
+    const p = goalPace(g({ targetDate: '2027-01-15' }), [ci('2026-11-30', 1_000)], today)
+    expect(p.status).toBe('behind')
+    expect(p.requiredWeeklyCents).toBeGreaterThan(1_000)
+  })
+  it('flags overdue, done, paused and new goals', async () => {
+    const { goalPace } = await import('./budget')
+    expect(goalPace(g({ targetDate: '2026-01-01' }), [], today).status).toBe('overdue')
+    expect(goalPace(g({ savedCents: 120_000 }), [], today).status).toBe('done')
+    expect(goalPace(g({ status: 'paused', targetDate: '2027-01-01' }), [], today).status).toBe('paused')
+    expect(goalPace(g({ targetDate: '2027-01-01' }), [], today).status).toBe('not-started')
   })
 })

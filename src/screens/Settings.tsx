@@ -117,6 +117,12 @@ export function Settings() {
         <Field label={`To emergency fund while it’s not full: ${s.efPct}% of what’s left after bills`}>
           {(id) => <Slider id={id} value={s.efPct} min={0} max={100} step={5} onChange={(v) => set({ efPct: v })} />}
         </Field>
+        <ToggleRow
+          label="Safety net first"
+          text="Builds a starter emergency fund (one month of bills, at least $1,000) with at least 60% of what’s left after bills, and invests at half your usual share until the full fund is reached."
+          checked={s.efPriority}
+          onChange={(efPriority) => set({ efPriority })}
+        />
         <Field label={`Goals cap: up to ${s.goalsCapPct}% of what’s left after bills`}>
           {(id) => <Slider id={id} value={s.goalsCapPct} min={0} max={100} step={5} onChange={(v) => set({ goalsCapPct: v })} />}
         </Field>

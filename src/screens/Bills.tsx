@@ -1,14 +1,26 @@
 import { useState } from 'react'
 import type { Category, Expense } from '../types'
 import { useStore } from '../store'
-import { fixedMonthlyCents, fixedWeeklyCents } from '../lib/budget'
+import { IRREGULAR_FREQUENCIES, fixedMonthlyCents, fixedWeeklyCents, sinkingWeeklyCents } from '../lib/budget'
 import { FREQ_LABEL, fmt, weeklyEquivalent } from '../lib/money'
-import { Card, IconButton, ScreenHeader, cx } from '../components/ui'
+import { Button, Card, IconButton, ScreenHeader, Sheet, cx } from '../components/ui'
 import { CATEGORY_LABEL, ExpenseEditor, newExpense } from '../components/Editors'
 
 export function Bills() {
   const { data, update, toast } = useStore()
   const [editing, setEditing] = useState<Expense | null>(null)
+  const [paying, setPaying] = useState(false)
+  const irregular = data.expenses.filter((e) => e.active && IRREGULAR_FREQUENCIES.includes(e.frequency))
+  const sinkBal = data.balances.sinkingFundCents ?? 0
+
+  /** Paying an irregular bill draws it from the sinking fund (never below $0). */
+  function paid(e: Expense) {
+    const take = Math.min(sinkBal, e.amountCents)
+    const before = data.balances
+    update((d) => ({ ...d, balances: { ...d.balances, sinkingFundCents: Math.max(0, (d.balances.sinkingFundCents ?? 0) - take) } }))
+    setPaying(false)
+    toast(take < e.amountCents ? `Used ${fmt(take, cur)} from the sinking fund; ${fmt(e.amountCents - take, cur)} came from elsewhere` : `Paid ${e.name} from the sinking fund`, () => update((d) => ({ ...d, balances: before })))
+  }
   const cur = data.settings.currency
   const groups = (Object.keys(CATEGORY_LABEL) as Category[])
     .map((c) => ({ c, items: data.expenses.filter((e) => e.category === c).sort((a, b) => b.amountCents - a.amountCents) }))
@@ -32,14 +44,46 @@ export function Bills() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <div className="text-xs font-medium uppercase tracking-wide text-blue-100">Per week</div>
-            <div className="text-3xl font-bold tabular-nums">{fmt(fixedWeeklyCents(data.expenses), cur)}</div>
+            <div className="text-[clamp(1.25rem,7.2vw,1.875rem)] font-bold leading-tight tabular-nums">{fmt(fixedWeeklyCents(data.expenses), cur)}</div>
           </div>
           <div>
             <div className="text-xs font-medium uppercase tracking-wide text-blue-100">Per month</div>
-            <div className="text-3xl font-bold tabular-nums">{fmt(fixedMonthlyCents(data.expenses), cur)}</div>
+            <div className="text-[clamp(1.25rem,7.2vw,1.875rem)] font-bold leading-tight tabular-nums">{fmt(fixedMonthlyCents(data.expenses), cur)}</div>
           </div>
         </div>
       </Card>
+
+      {irregular.length > 0 && (
+        <Card className="mb-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-sm font-semibold">Sinking fund</div>
+              <p className="mt-0.5 text-sm text-zinc-500">
+                Set aside {fmt(sinkingWeeklyCents(data.expenses), cur)}/wk for {irregular.length} quarterly or yearly bill{irregular.length === 1 ? '' : 's'}, so they never catch you off guard.
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <div className="text-xl font-bold tabular-nums">{fmt(sinkBal, cur)}</div>
+              <div className="text-xs text-zinc-500">saved</div>
+            </div>
+          </div>
+          <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={() => setPaying(true)}>
+            I paid one of these bills
+          </Button>
+        </Card>
+      )}
+
+      <Sheet open={paying} onClose={() => setPaying(false)} title="Which bill did you pay?">
+        <p className="mb-3 text-sm text-zinc-500">The amount comes out of your sinking fund ({fmt(sinkBal, cur)} saved).</p>
+        <div className="grid gap-2">
+          {irregular.map((e) => (
+            <Button key={e.id} variant="secondary" className="justify-between" onClick={() => paid(e)}>
+              <span>{e.name}</span>
+              <span className="tabular-nums">{fmt(e.amountCents, cur)}</span>
+            </Button>
+          ))}
+        </div>
+      </Sheet>
 
       {groups.length === 0 && (
         <Card className="text-center">

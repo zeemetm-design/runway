@@ -43,6 +43,11 @@ export interface Settings {
   efTargetMonths: number
   /** % of money left after bills that goes to the emergency fund while it's not full */
   efPct: number
+  /**
+   * Safety net first: fund a starter emergency fund aggressively, and invest at half
+   * the usual share (the rest tops up the fund) until the full target is reached.
+   */
+  efPriority: boolean
   /** max % of money left after bills that goes to goals */
   goalsCapPct: number
   /** % of the final remainder that goes to investing; null = use the risk profile default */
@@ -63,6 +68,8 @@ export interface Balances {
   /** allocated to investing but not yet marked as invested */
   investingPoolCents: number
   investedTotalCents: number
+  /** set aside for irregular (quarterly/yearly) bills, drawn down when they're paid */
+  sinkingFundCents: number
 }
 
 export type Bucket = 'bills' | 'goals' | 'emergencyFund' | 'savings' | 'investing'
@@ -84,6 +91,10 @@ export interface Allocation {
   emergencyFund: number
   savings: number
   investing: number
+  /** part of `bills` set aside for quarterly/yearly bills (sinking fund); not extra money */
+  sinking?: number
+  /** 'starter' | 'building' | 'funded' | 'off': emergency fund stage this week */
+  efStage?: 'starter' | 'building' | 'funded' | 'off'
   /** how much the bills exceed income (0 when fine) */
   shortfall: number
   why: Record<Bucket, string>

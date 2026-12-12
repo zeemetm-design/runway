@@ -28,7 +28,8 @@ function run(incomeCents: number, opts: { expenses?: Expense[]; goals?: Goal[]; 
     expenses: opts.expenses ?? [],
     goals: opts.goals ?? [],
     balances: { ...d.balances, emergencyFundCents: opts.ef ?? 0 },
-    settings: { ...d.settings, ...opts.settings },
+    // legacy rules unless a test opts in to "safety net first"
+    settings: { ...d.settings, efPriority: false, ...opts.settings },
     today,
   })
 }
