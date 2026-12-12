@@ -271,6 +271,7 @@ export default function App() {
             lock,
             toast,
             celebrate: () => setConfetti((c) => c + 1),
+            pinLength: sessionRef.current?.pinLength ?? vault?.pinLength ?? 4,
             openCheckIn: (k) => setCheckInWeek(k ?? weekKey(new Date(), data.settings.weekStartsOn)),
             changePin: async (pin) => {
               const s = sessionRef.current
@@ -310,7 +311,7 @@ export default function App() {
             },
           }
         : null,
-    [data, update, lock, toast, saveNow],
+    [data, update, lock, toast, saveNow, vault?.pinLength],
   )
 
   async function forgotPin() {
@@ -382,7 +383,7 @@ export default function App() {
       <PinPad
         key="create"
         title="Create a PIN"
-        subtitle={restoreData ? 'Choose a PIN for your restored data (4–6 digits). It encrypts your data on this device.' : '4–6 digits. It locks the app and encrypts your data on this device. There’s no way to recover it, so pick one you’ll remember.'}
+        subtitle={restoreData ? 'Choose a PIN for your restored data (4–6 digits). It encrypts your data on this device.' : '4–6 digits (6 is much stronger). It locks the app and encrypts your data on this device. There’s no way to recover it, so pick one you’ll remember.'}
         onSubmit={async (p) => {
           setFirstPin(p)
           setPhase('confirm')

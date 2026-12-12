@@ -301,6 +301,9 @@ export function Settings() {
           Data lives only on this device. Deleting the app or clearing website data erases it, so save a backup to Files or iCloud Drive now and then.
           {s.lastBackupAt ? ` Last backup: ${new Date(s.lastBackupAt).toLocaleDateString()}.` : ' You haven’t made a backup yet.'}
         </p>
+        <p className="mb-3 text-xs text-zinc-500">
+          An encrypted backup is protected by your PIN{store.pinLength < 6 ? '. Yours is 4–5 digits, so keep backup files somewhere private, or use Change PIN for a stronger 6-digit one' : ', so keep backup files somewhere private'}. The readable file has no protection at all.
+        </p>
         <div className="grid gap-3">
           <Button onClick={() => exportBackup(true)}>Export encrypted backup</Button>
           <Button variant="secondary" onClick={() => exportBackup(false)}>

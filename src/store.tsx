@@ -18,6 +18,8 @@ export interface Store {
   wipe: () => Promise<void>
   replaceVault: (vault: unknown) => Promise<void>
   exportVault: () => Promise<unknown>
+  /** digits in the current PIN (for strength hints) */
+  pinLength: number
 }
 
 export const StoreContext = createContext<Store | null>(null)
