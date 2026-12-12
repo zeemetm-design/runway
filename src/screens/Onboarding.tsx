@@ -27,13 +27,18 @@ export const RISK_INFO: Record<Risk, { title: string; text: string }> = {
 
 export function Onboarding() {
   const { data, update } = useStore()
-  const [step, setStep] = useState(0)
+  const steps = ['Expenses', 'Goal', 'Safety net', 'Style']
+  // Resume where you left off if the app was closed mid-setup (progress is saved as you go).
+  const [step, setStepState] = useState(() => Math.min(Math.max(data.onboardingStep ?? 0, 0), steps.length - 1))
+  const setStep = (n: number) => {
+    setStepState(n)
+    update((d) => ({ ...d, onboardingStep: n }))
+  }
   const [editing, setEditing] = useState<Expense | null>(null)
   const cur = data.settings.currency
-  const steps = ['Bills', 'Goal', 'Safety net', 'Style']
 
   const finish = () =>
-    update((d) => ({ ...d, onboardingComplete: true, startWeekKey: weekKey(new Date(), d.settings.weekStartsOn) }))
+    update((d) => ({ ...d, onboardingComplete: true, onboardingStep: undefined, startWeekKey: weekKey(new Date(), d.settings.weekStartsOn) }))
 
   const next = () => (step < steps.length - 1 ? setStep(step + 1) : finish())
 
@@ -48,8 +53,8 @@ export function Onboarding() {
       <div className="flex-1">
         {step === 0 && (
           <>
-            <h1 className="text-3xl font-bold tracking-tight">Your recurring bills</h1>
-            <p className="mt-2 text-zinc-600 dark:text-zinc-400">Add what you pay regularly. Any frequency works, and Runway converts each one to a weekly amount. You can change these any time.</p>
+            <h1 className="text-3xl font-bold tracking-tight">Your recurring expenses</h1>
+            <p className="mt-2 text-zinc-600 dark:text-zinc-400">Add what you pay regularly: rent, insurance, food, phone and so on. Any frequency works, and Runway converts each one to a weekly amount. You can change these any time under Budget → Expenses.</p>
             <div className="mt-5 flex flex-wrap gap-2">
               {QUICK.filter((q) => !data.expenses.some((e) => e.name === q.name)).map((q) => (
                 <button key={q.name} type="button" onClick={() => setEditing(newExpense(q))} className="tap rounded-full bg-white px-3.5 py-2 text-sm font-medium ring-1 ring-black/10 active:bg-emerald-50 dark:bg-zinc-900 dark:ring-white/10">

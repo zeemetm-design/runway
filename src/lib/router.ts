@@ -61,7 +61,7 @@ export function match(pattern: string, path: string): Record<string, string> | n
 export const ROUTES: { path: string; title: string; section: 'home' | 'budget' | 'invest' | 'plan' | 'assistant' | 'settings'; description: string }[] = [
   { path: '/', title: 'Home', section: 'home', description: 'Dashboard: net worth, this week’s budget split, FI progress, money checkup and market snapshot.' },
   { path: '/budget', title: 'Weekly budget', section: 'budget', description: 'Weekly income check-in, how it was split, catch-up for missed weeks and history.' },
-  { path: '/budget/bills', title: 'Bills', section: 'budget', description: 'Recurring fixed expenses with weekly and monthly totals.' },
+  { path: '/budget/bills', title: 'Expenses', section: 'budget', description: 'Recurring fixed expenses (bills, insurance, food) with weekly and monthly totals. Add, edit or delete them any time.' },
   { path: '/budget/goals', title: 'Savings goals', section: 'budget', description: 'Goals like trips or purchases, with progress and weekly contributions.' },
   { path: '/invest', title: 'Portfolios', section: 'invest', description: 'Create and monitor real or simulated investment portfolios.' },
   { path: '/invest/markets', title: 'Markets', section: 'invest', description: 'Market dashboard: index ETFs, sectors, movers, crypto, news and watchlist.' },

@@ -26,7 +26,7 @@ export function Bills() {
 
   return (
     <div>
-      <ScreenHeader title="Bills" subtitle="Recurring expenses" action={<IconButton icon="plus" label="Add expense" onClick={() => setEditing(newExpense())} className="!bg-emerald-600 text-white" />} />
+      <ScreenHeader title="Expenses" subtitle="Bills, insurance, food and other recurring costs. Tap one to edit it." action={<IconButton icon="plus" label="Add expense" onClick={() => setEditing(newExpense())} className="!bg-emerald-600 text-white" />} />
 
       <Card className="mb-4 bg-gradient-to-br from-blue-600 to-indigo-600 !ring-0 text-white">
         <div className="grid grid-cols-2 gap-4">

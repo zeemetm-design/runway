@@ -37,7 +37,7 @@ const NAV: { id: Section; label: string; icon: string; to: string }[] = [
 const SUBNAV: Partial<Record<Section, { id: string; label: string }[]>> = {
   budget: [
     { id: '/budget', label: 'This week' },
-    { id: '/budget/bills', label: 'Bills' },
+    { id: '/budget/bills', label: 'Expenses' },
     { id: '/budget/goals', label: 'Goals' },
   ],
   invest: [

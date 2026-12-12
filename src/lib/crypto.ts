@@ -10,6 +10,8 @@ export interface Vault {
   salt: string
   iv: string
   ct: string
+  /** when this copy was written (ms); used to pick the newest copy on load */
+  savedAt?: number
 }
 
 const enc = new TextEncoder()
@@ -58,6 +60,7 @@ export async function seal(session: Session, data: unknown): Promise<Vault> {
     salt: session.salt,
     iv: toB64(iv),
     ct: toB64(ct),
+    savedAt: Date.now(),
   }
 }
 

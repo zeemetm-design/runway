@@ -102,6 +102,8 @@ export interface CheckIn {
 export interface AppData extends AppDataV2Extras {
   schemaVersion: 2
   onboardingComplete: boolean
+  /** setup wizard step to resume at if the app is closed mid-setup */
+  onboardingStep?: number
   startWeekKey: string
   settings: Settings
   expenses: Expense[]

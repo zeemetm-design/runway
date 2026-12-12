@@ -3,8 +3,8 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import type { AppData } from './types'
 import { StoreContext, type Store, type Toast } from './store'
 import { isVault, newSession, open, seal, WrongPinError, type Session, type Vault } from './lib/crypto'
-import { defaultData, migrate } from './lib/data'
-import { kvClear, kvGet, kvSet } from './lib/db'
+import { defaultData, migrate, validateData } from './lib/data'
+import { clearVault, loadVault, markSetupDone, setupDoneOnDevice, writeVault } from './lib/persist'
 import { clearMarketCache } from './lib/market'
 import { weekKey } from './lib/weeks'
 import { navigate } from './lib/router'
@@ -14,7 +14,7 @@ import { Onboarding } from './screens/Onboarding'
 import { CheckInSheet } from './screens/CheckIn'
 import { Shell } from './Shell'
 
-type Phase = 'loading' | 'welcome' | 'create' | 'confirm' | 'locked' | 'unlocked'
+type Phase = 'loading' | 'loadError' | 'missing' | 'welcome' | 'create' | 'confirm' | 'locked' | 'unlocked'
 
 const LOCKOUT_KEY = 'runway.lockout'
 const readLockout = (): { fails: number; until: number } => {
@@ -38,37 +38,61 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [confetti, setConfetti] = useState(0)
   const [checkInWeek, setCheckInWeek] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState(false)
+  /** Data from a readable backup, waiting for a new PIN before it's encrypted and saved. */
+  const [restoreData, setRestoreData] = useState<AppData | null>(null)
 
   const sessionRef = useRef<Session | null>(null)
   const dataRef = useRef<AppData | null>(null)
-  const saveTimer = useRef<number | undefined>(undefined)
+  const savingRef = useRef<Promise<void> | null>(null)
+  const dirtyRef = useRef(false)
   const hiddenAt = useRef(0)
   const promptedRef = useRef(false)
 
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW()
 
-  // Load the encrypted vault on start.
-  useEffect(() => {
-    kvGet<Vault>('vault')
-      .then((v) => {
-        if (v && isVault(v)) {
-          setVault(v)
-          setPhase('locked')
-        } else setPhase('welcome')
-      })
-      .catch(() => setPhase('welcome'))
-    navigator.storage?.persist?.().catch(() => undefined)
+  // Read storage before showing anything. A read error never falls through to the setup
+  // wizard, because a fresh setup would then overwrite the saved data.
+  const boot = useCallback(async () => {
+    setPhase('loading')
+    const r = await loadVault()
+    if (r.status === 'found') {
+      setVault(r.vault)
+      setPhase('locked')
+    } else if (r.status === 'error') setPhase('loadError')
+    else setPhase(setupDoneOnDevice() ? 'missing' : 'welcome')
   }, [])
 
-  const saveNow = useCallback(async () => {
-    window.clearTimeout(saveTimer.current)
-    saveTimer.current = undefined
-    const s = sessionRef.current
-    const d = dataRef.current
-    if (!s || !d) return
-    const v = await seal(s, d)
-    await kvSet('vault', v)
-    setVault(v)
+  useEffect(() => {
+    void boot()
+    navigator.storage?.persist?.().catch(() => undefined)
+  }, [boot])
+
+  /** Encrypts and saves the latest data right away. Calls made during a save are coalesced into one more save. */
+  const saveNow = useCallback((): Promise<void> => {
+    dirtyRef.current = true
+    if (savingRef.current) return savingRef.current
+    const run = (async () => {
+      while (dirtyRef.current) {
+        dirtyRef.current = false
+        const s = sessionRef.current
+        const d = dataRef.current
+        if (!s || !d) break
+        try {
+          const v = await seal(s, d)
+          await writeVault(v)
+          setVault(v)
+          setSaveError(false)
+        } catch {
+          setSaveError(true)
+          break
+        }
+      }
+    })().finally(() => {
+      savingRef.current = null
+    })
+    savingRef.current = run
+    return run
   }, [])
 
   const update = useCallback(
@@ -77,11 +101,17 @@ export default function App() {
       const next = fn(dataRef.current)
       dataRef.current = next
       setData(next)
-      window.clearTimeout(saveTimer.current)
-      saveTimer.current = window.setTimeout(() => void saveNow(), 250)
+      void saveNow()
     },
     [saveNow],
   )
+
+  // Remember on this device that setup is done, and repair data whose "setup finished" save was lost.
+  useEffect(() => {
+    if (phase !== 'unlocked' || !data) return
+    if (data.onboardingComplete) markSetupDone()
+    else if (setupDoneOnDevice() || data.checkIns.length > 0) update((d) => ({ ...d, onboardingComplete: true }))
+  }, [phase, data, update])
 
   const lock = useCallback(() => {
     void saveNow().finally(() => {
@@ -107,9 +137,15 @@ export default function App() {
         if (sessionRef.current && hiddenAt.current && Date.now() - hiddenAt.current >= mins * 60_000) lock()
       }
     }
+    const flush = () => void saveNow()
     document.addEventListener('visibilitychange', onVis)
-    window.addEventListener('pagehide', () => void saveNow())
-    return () => document.removeEventListener('visibilitychange', onVis)
+    document.addEventListener('freeze', flush)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      document.removeEventListener('freeze', flush)
+      window.removeEventListener('pagehide', flush)
+    }
   }, [lock, saveNow])
 
   // Prompt for this week's check-in once per unlock.
@@ -175,8 +211,8 @@ export default function App() {
             },
             replaceVault: async (v) => {
               if (!isVault(v)) return
-              window.clearTimeout(saveTimer.current)
-              await kvSet('vault', v)
+              await savingRef.current
+              await writeVault({ ...v, savedAt: Date.now() })
               sessionRef.current = null
               dataRef.current = null
               setData(null)
@@ -184,10 +220,10 @@ export default function App() {
               setPhase('locked')
             },
             wipe: async () => {
-              window.clearTimeout(saveTimer.current)
+              await savingRef.current
               sessionRef.current = null
               dataRef.current = null
-              await kvClear()
+              await clearVault()
               clearMarketCache()
               localStorage.removeItem(LOCKOUT_KEY)
               setData(null)
@@ -203,12 +239,33 @@ export default function App() {
   async function forgotPin() {
     if (!window.confirm('Forgot your PIN? Your data is encrypted with it, so the only way back in is to erase everything and start fresh.')) return
     if (!window.confirm('Really erase all Runway data on this device? This cannot be undone.')) return
-    await kvClear()
+    await clearVault()
     clearMarketCache()
     localStorage.removeItem(LOCKOUT_KEY)
     setLockout({ fails: 0, until: 0 })
     setVault(null)
     setPhase('welcome')
+  }
+
+  /** Restore from a backup file before unlocking (fresh install, or after iOS cleared storage). */
+  async function restoreFromFile(f: File): Promise<string | null> {
+    try {
+      const json: unknown = JSON.parse(await f.text())
+      if (isVault(json)) {
+        const v = { ...json, savedAt: Date.now() }
+        await writeVault(v)
+        setVault(v)
+        setPhase('locked')
+        return null
+      }
+      const err = validateData(json)
+      if (err) return err
+      setRestoreData(migrate(json))
+      setPhase('create')
+      return null
+    } catch {
+      return 'That file isn’t a Runway backup.'
+    }
   }
 
   const installHint = isIOS && !isStandalone() && (
@@ -219,13 +276,35 @@ export default function App() {
 
   let body: React.ReactNode
   if (phase === 'loading') body = <div className="min-h-[100dvh]" />
-  else if (phase === 'welcome') body = <Welcome onStart={() => setPhase('create')} hint={installHint} />
+  else if (phase === 'loadError')
+    body = (
+      <StartupNotice
+        title="Couldn’t open your saved data"
+        text="Your phone didn’t let Runway read its storage just now. Your data hasn’t been touched. Try again; if it keeps happening, close Runway fully and reopen it."
+        primary={{ label: 'Try again', onClick: () => void boot() }}
+      />
+    )
+  else if (phase === 'missing')
+    body = (
+      <StartupNotice
+        title="Your saved data wasn’t found"
+        text="Runway was set up on this device before, but its storage is now empty. iOS can clear website data when the phone is low on space. Data is also separate between Safari and the Home Screen icon, and between different web addresses. If you have a backup file, restore it now."
+        onRestore={restoreFromFile}
+        primary={{
+          label: 'Start fresh',
+          onClick: () => {
+            if (window.confirm('Start over with a new setup?')) setPhase('welcome')
+          },
+        }}
+      />
+    )
+  else if (phase === 'welcome') body = <Welcome onStart={() => setPhase('create')} onRestore={restoreFromFile} hint={installHint} />
   else if (phase === 'create')
     body = (
       <PinPad
         key="create"
         title="Create a PIN"
-        subtitle="4–6 digits. It locks the app and encrypts your data on this device. There’s no way to recover it, so pick one you’ll remember."
+        subtitle={restoreData ? 'Choose a PIN for your restored data (4–6 digits). It encrypts your data on this device.' : '4–6 digits. It locks the app and encrypts your data on this device. There’s no way to recover it, so pick one you’ll remember.'}
         onSubmit={async (p) => {
           setFirstPin(p)
           setPhase('confirm')
@@ -244,11 +323,23 @@ export default function App() {
             setTimeout(() => setPhase('create'), 900)
             return 'PINs didn’t match, so let’s try again'
           }
+          // Never overwrite existing data with a fresh setup.
+          const existing = await loadVault()
+          if (existing.status !== 'empty') {
+            if (existing.status === 'found') setVault(existing.vault)
+            setPhase(existing.status === 'found' ? 'locked' : 'loadError')
+            return 'You already have saved data on this device'
+          }
           const session = await newSession(p)
-          const d = defaultData()
-          const v = await seal(session, d)
-          await kvSet('vault', v)
-          setVault(v)
+          const d = restoreData ?? defaultData()
+          try {
+            const v = await seal(session, d)
+            await writeVault(v)
+            setVault(v)
+          } catch {
+            return 'Couldn’t save to this device. Check that storage isn’t full.'
+          }
+          setRestoreData(null)
           await startSession(session, d)
           return null
         }}
@@ -304,6 +395,15 @@ export default function App() {
     <>
       <div className={cx('transition-[filter] duration-150', hidden && phase === 'unlocked' && 'blur-xl')}>{body}</div>
       {hidden && phase === 'unlocked' && <div className="fixed inset-0 z-[70] bg-zinc-50/80 dark:bg-zinc-950/80" />}
+      {saveError && phase === 'unlocked' && (
+        <div role="alert" className="fixed inset-x-0 top-0 z-[60] bg-red-600 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-center text-sm text-white">
+          Couldn’t save your latest changes to this device.{' '}
+          <button type="button" className="font-semibold underline" onClick={() => void saveNow()}>
+            Retry
+          </button>{' '}
+          or export a backup in Settings.
+        </div>
+      )}
       <Confetti run={confetti} />
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-50 lg:bottom-6 lg:left-60 flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((t) => (
@@ -336,7 +436,45 @@ export default function App() {
   )
 }
 
-function Welcome({ onStart, hint }: { onStart: () => void; hint: React.ReactNode }) {
+function RestoreButton({ onRestore, variant = 'ghost' }: { onRestore: (f: File) => Promise<string | null>; variant?: 'ghost' | 'secondary' }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const [err, setErr] = useState<string | null>(null)
+  return (
+    <>
+      <Button variant={variant} className="w-full" onClick={() => ref.current?.click()}>
+        Restore from a backup file
+      </Button>
+      <input
+        ref={ref}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        aria-label="Backup file"
+        onChange={async (e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) setErr(await onRestore(f))
+        }}
+      />
+      {err && <p className="text-sm text-red-600">{err}</p>}
+    </>
+  )
+}
+
+function StartupNotice({ title, text, primary, onRestore }: { title: string; text: string; primary: { label: string; onClick: () => void }; onRestore?: (f: File) => Promise<string | null> }) {
+  return (
+    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col justify-center gap-4 px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+2rem)]">
+      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+      <p className="text-zinc-600 dark:text-zinc-400">{text}</p>
+      {onRestore && <RestoreButton onRestore={onRestore} variant="secondary" />}
+      <Button variant={onRestore ? 'ghost' : 'primary'} className="w-full" onClick={primary.onClick}>
+        {primary.label}
+      </Button>
+    </div>
+  )
+}
+
+function Welcome({ onStart, onRestore, hint }: { onStart: () => void; onRestore: (f: File) => Promise<string | null>; hint: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col justify-between bg-gradient-to-b from-emerald-50 to-zinc-50 px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+4rem)] dark:from-emerald-950/40 dark:to-zinc-950">
       <div>
@@ -364,6 +502,7 @@ function Welcome({ onStart, hint }: { onStart: () => void; hint: React.ReactNode
         <Button className="w-full" onClick={onStart}>
           Get started
         </Button>
+        <RestoreButton onRestore={onRestore} />
         {hint}
       </div>
     </div>

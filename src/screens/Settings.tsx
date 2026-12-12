@@ -11,6 +11,7 @@ import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { BUCKETS, bucketValue } from '../components/Donut'
 import { Banner, Button, Card, ExtLink, Field, PageHeader, Segmented, Select, Sheet, Slider, Toggle, inputCls } from '../components/ui'
 import { RISK_INFO } from './Onboarding'
+import { navigate } from '../lib/router'
 
 const CURRENCIES = ['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'INR', 'JPY', 'MXN']
 
@@ -94,6 +95,20 @@ export function Settings() {
   return (
     <div>
       <PageHeader title="Settings" subtitle="Budget rules, connections, security and backups" />
+
+      <Group title="Your expenses & goals">
+        <p className="mb-3 text-sm text-zinc-500">
+          {data.expenses.length} recurring expense{data.expenses.length === 1 ? '' : 's'} and {data.goals.length} goal{data.goals.length === 1 ? '' : 's'} saved. Edit them any time; there’s no need to go through setup again.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={() => navigate('/budget/bills')}>
+            Edit expenses
+          </Button>
+          <Button variant="secondary" onClick={() => navigate('/budget/goals')}>
+            Edit goals
+          </Button>
+        </div>
+      </Group>
 
       <Group title="Budget rules">
         <Field label={`Emergency fund target: ${s.efTargetMonths} months (${fmt(efTargetCents(data.expenses, s.efTargetMonths), cur, true)})`}>
