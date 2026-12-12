@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Bar, BarChart, Cell, ResponsiveContainer, XAxis } from 'recharts'
 import type { CheckIn } from '../types'
 import { useStore } from '../store'
 import { efTargetCents } from '../lib/budget'
@@ -118,17 +117,16 @@ export function Home() {
             <span className="text-sm text-zinc-500">avg {fmt(avg, cur, true)}/wk</span>
           </div>
           <p className="sr-only">Weekly income for the last {recent.length} weeks: {recent.map((c) => `${weekLabel(c.weekKey)} ${fmt(c.incomeCents, cur, true)}`).join(', ')}</p>
-          <div aria-hidden="true" className="h-[120px] overflow-hidden">
-            <ResponsiveContainer width="100%" height="100%">
-            <BarChart accessibilityLayer={false} data={recent.map((c) => ({ k: c.weekKey, v: c.incomeCents / 100, label: parseKey(c.weekKey).getDate() }))} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-              <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#a1a1aa' }} />
-              <Bar dataKey="v" radius={[6, 6, 6, 6]} maxBarSize={28} isAnimationActive={false}>
-                {recent.map((c) => (
-                  <Cell key={c.id}fill={c.weekKey === nowKey ? '#059669' : '#6ee7b7'} />
-                ))}
-              </Bar>
-            </BarChart>
-            </ResponsiveContainer>
+          <div aria-hidden="true" className="flex h-[120px] items-end gap-1.5">
+            {(() => {
+              const max = Math.max(1, ...recent.map((c) => c.incomeCents))
+              return recent.map((c) => (
+                <div key={c.id} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                  <div className={c.weekKey === nowKey ? 'w-full max-w-7 rounded-md bg-emerald-600' : 'w-full max-w-7 rounded-md bg-emerald-300 dark:bg-emerald-800'} style={{ height: `${Math.max(c.incomeCents > 0 ? 4 : 0, (c.incomeCents / max) * 96)}px` }} />
+                  <div className="text-[11px] leading-none text-zinc-500">{parseKey(c.weekKey).getDate()}</div>
+                </div>
+              ))
+            })()}
           </div>
         </Card>
       )}

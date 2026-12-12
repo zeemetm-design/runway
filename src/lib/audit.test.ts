@@ -252,3 +252,28 @@ describe('fund research ties', () => {
     expect(mixCandidates('balanced').length).toBeLessThanOrEqual(7)
   })
 })
+
+describe('donut ring layout', () => {
+  it('segments never overlap, keep tiny shares visible, and fill exactly one circle', async () => {
+    const { ringSegments } = await import('../components/Donut')
+    const r = rng(7)
+    for (let n = 0; n < 2000; n++) {
+      const vals = Array.from({ length: 5 }, () => (r() < 0.3 ? 0 : r() < 0.2 ? 1 : Math.floor(r() * 1e8)))
+      const segs = ringSegments(vals)
+      const nz = vals.filter((v) => v > 0).length
+      expect(segs.length).toBe(nz)
+      if (nz === 0) continue
+      if (nz === 1) {
+        expect(segs[0].a1 - segs[0].a0).toBeCloseTo(Math.PI * 2, 9)
+        continue
+      }
+      for (let k = 0; k < segs.length; k++) {
+        expect(segs[k].a1).toBeGreaterThan(segs[k].a0)
+        expect(segs[k].a1 - segs[k].a0).toBeGreaterThanOrEqual(0.07 - 1e-9)
+        if (k) expect(segs[k].a0).toBeGreaterThan(segs[k - 1].a1)
+      }
+      const used = segs.reduce((t, s) => t + (s.a1 - s.a0), 0) + 0.09 * segs.length
+      expect(used).toBeCloseTo(Math.PI * 2, 9)
+    }
+  })
+})

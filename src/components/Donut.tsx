@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Cell, Pie, PieChart } from 'recharts'
 import type { Allocation, Bucket } from '../types'
 import { exactPercents, fmt } from '../lib/money'
 import { cx } from './ui'
@@ -11,6 +10,48 @@ export const BUCKETS: { key: Bucket; label: string; color: string }[] = [
   { key: 'savings', label: 'Savings', color: '#a855f7' },
   { key: 'investing', label: 'Investing', color: '#22c55e' },
 ]
+
+/** One ring segment (annular sector) from angle a0 to a1 (radians, 0 = 12 o'clock, clockwise). */
+function arcPath(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number): string {
+  const pt = (r: number, a: number) => `${(cx + r * Math.sin(a)).toFixed(3)} ${(cy - r * Math.cos(a)).toFixed(3)}`
+  if (a1 - a0 >= Math.PI * 2 - 1e-6) {
+    // full ring: two half arcs (an SVG arc can't start and end at the same point)
+    return `M ${pt(r1, 0)} A ${r1} ${r1} 0 1 1 ${pt(r1, Math.PI)} A ${r1} ${r1} 0 1 1 ${pt(r1, 0)} M ${pt(r0, 0)} A ${r0} ${r0} 0 1 0 ${pt(r0, Math.PI)} A ${r0} ${r0} 0 1 0 ${pt(r0, 0)} Z`
+  }
+  const large = a1 - a0 > Math.PI ? 1 : 0
+  return `M ${pt(r1, a0)} A ${r1} ${r1} 0 ${large} 1 ${pt(r1, a1)} L ${pt(r0, a1)} A ${r0} ${r0} 0 ${large} 0 ${pt(r0, a0)} Z`
+}
+
+/**
+ * Lay out ring segments: a small fixed gap between slices, and a minimum visible size so a tiny
+ * non-zero share (e.g. 0.3%) is still a tappable sliver. Angles always add up to a full circle.
+ */
+export function ringSegments(values: number[], gap = 0.09, minSweep = 0.07): { i: number; a0: number; a1: number }[] {
+  const idx = values.map((v, i) => [v, i] as const).filter(([v]) => v > 0)
+  if (!idx.length) return []
+  if (idx.length === 1) return [{ i: idx[0][1], a0: 0, a1: Math.PI * 2 }]
+  const total = idx.reduce((t, [v]) => t + v, 0)
+  const avail = Math.PI * 2 - gap * idx.length
+  const raw = idx.map(([v]) => (v / total) * avail)
+  // Pin slices below the minimum to it and share the rest proportionally; repeat, since shrinking
+  // the others can push a medium slice under the minimum too.
+  const pinned = raw.map(() => false)
+  let sweeps = raw
+  for (let pass = 0; pass < idx.length; pass++) {
+    const free = avail - pinned.filter(Boolean).length * minSweep
+    const freeRaw = raw.reduce((t, w, k) => t + (pinned[k] ? 0 : w), 0)
+    sweeps = raw.map((w, k) => (pinned[k] ? minSweep : (w / freeRaw) * free))
+    const more = sweeps.map((w, k) => !pinned[k] && w < minSweep)
+    if (!more.some(Boolean)) break
+    more.forEach((m, k) => m && (pinned[k] = true))
+  }
+  let a = gap / 2
+  return idx.map(([, i], k) => {
+    const seg = { i, a0: a, a1: a + sweeps[k] }
+    a += sweeps[k] + gap
+    return seg
+  })
+}
 
 export function bucketValue(a: Allocation, k: Bucket): number {
   return k === 'goals' ? a.goalsTotal : a[k]
@@ -39,27 +80,31 @@ export function Donut({ allocation, currency, live }: { allocation: Allocation; 
     <div>
       <p className="sr-only">This week’s split of {fmt(total, currency)}: {summary}.</p>
       <div className="relative mx-auto size-[220px]" aria-hidden="true">
-        <PieChart accessibilityLayer={false} width={220} height={220}>
-          <Pie
-            data={data.length ? data : [{ key: 'empty', value: 1, color: '#d4d4d8' }]}
-            dataKey="value"
-            nameKey="label"
-            innerRadius={70}
-            outerRadius={104}
-            paddingAngle={data.length > 1 ? 2 : 0}
-            cornerRadius={6}
-            stroke="none"
-            startAngle={90}
-            endAngle={-270}
-            isAnimationActive={animate}
-            animationDuration={700}
-            onClick={(_, i) => setSel((s) => (data[i] && s !== data[i].key ? data[i].key : null))}
-          >
-            {(data.length ? data : [{ key: 'empty', color: '#d4d4d8' }]).map((d) => (
-              <Cell key={d.key} fill={d.color} opacity={sel && sel !== d.key ? 0.35 : 1} className="cursor-pointer outline-none" />
-            ))}
-          </Pie>
-        </PieChart>
+        <svg width={220} height={220} viewBox="0 0 220 220" className={cx('block', animate && 'donut-in')}>
+          {data.length === 0 ? (
+            <path d={arcPath(110, 110, 70, 104, 0, Math.PI * 2)} fill="#d4d4d8" className="dark:fill-zinc-700" fillRule="evenodd" />
+          ) : (
+            ringSegments(data.map((d) => d.value)).map(({ i, a0, a1 }) => {
+              const d = data[i]
+              const full = a1 - a0 >= Math.PI * 2 - 1e-6
+              return (
+                <path
+                  key={d.key}
+                  d={full ? arcPath(110, 110, 70, 104, a0, a1) : arcPath(110, 110, 72, 102, a0, a1)}
+                  fill={d.color}
+                  fillRule="evenodd"
+                  // a same-colour rounded stroke softens the corners without changing the geometry
+                  stroke={full ? 'none' : d.color}
+                  strokeWidth={4}
+                  strokeLinejoin="round"
+                  opacity={sel && sel !== d.key ? 0.35 : 1}
+                  className="cursor-pointer transition-opacity"
+                  onClick={() => setSel((s) => (s !== d.key ? d.key : null))}
+                />
+              )
+            })
+          )}
+        </svg>
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
             <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{selected ? selected.label : 'This week'}</div>
