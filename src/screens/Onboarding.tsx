@@ -43,8 +43,8 @@ export function Onboarding() {
   const next = () => (step < steps.length - 1 ? setStep(step + 1) : finish())
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-[calc(env(safe-area-inset-top)+1rem)]">
-      <div className="mb-6 flex gap-1.5" aria-label={`Step ${step + 1} of ${steps.length}`}>
+    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-5 pt-[calc(env(safe-area-inset-top)+1rem)]">
+      <div className="mb-6 flex gap-1.5" role="progressbar" aria-label="Setup progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1} aria-valuetext={`Step ${step + 1} of ${steps.length}: ${steps[step]}`}>
         {steps.map((s, i) => (
           <div key={s} className={cx('h-1.5 flex-1 rounded-full', i <= step ? 'bg-emerald-500' : 'bg-zinc-200 dark:bg-zinc-800')} />
         ))}
@@ -120,7 +120,7 @@ export function Onboarding() {
               <div className="text-5xl font-bold tabular-nums">{data.settings.efTargetMonths}</div>
               <div className="text-zinc-500">months of bills</div>
               <div className="mt-4">
-                <Slider value={data.settings.efTargetMonths} min={0} max={12} onChange={(v) => update((d) => ({ ...d, settings: { ...d.settings, efTargetMonths: v } }))} />
+                <Slider label="Emergency fund target in months" value={data.settings.efTargetMonths} min={0} max={12} onChange={(v) => update((d) => ({ ...d, settings: { ...d.settings, efTargetMonths: v } }))} />
               </div>
               <div className="mt-3 text-sm text-zinc-500">
                 Target:{' '}
@@ -154,7 +154,8 @@ export function Onboarding() {
         )}
       </div>
 
-      <div className="mt-6 flex gap-3">
+      {/* Pinned to the bottom so Continue is always reachable, even with a long expense list on a small phone. */}
+      <div className="sticky bottom-0 -mx-5 mt-6 flex gap-3 bg-zinc-50/95 px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 backdrop-blur dark:bg-zinc-950/95">
         {step > 0 && (
           <Button variant="secondary" onClick={() => setStep(step - 1)} aria-label="Back">
             <Icon name="back" className="size-5" />

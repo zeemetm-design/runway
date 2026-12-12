@@ -61,14 +61,14 @@ export function PinPad({ title, subtitle, length, onSubmit, footer, lockedUntil 
   const secs = Math.ceil((lockedUntil - now) / 1000)
 
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-between bg-gradient-to-b from-emerald-50 to-zinc-50 px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+3rem)] dark:from-emerald-950/40 dark:to-zinc-950">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-between bg-gradient-to-b from-emerald-50 to-zinc-50 px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:700px)]:pt-[calc(env(safe-area-inset-top)+1.25rem)] dark:from-emerald-950/40 dark:to-zinc-950">
       <div className="flex flex-col items-center text-center">
-        <div className="mb-5 grid size-14 place-items-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/30">
+        <div className="mb-5 grid size-14 place-items-center rounded-2xl [@media(max-height:700px)]:mb-3 [@media(max-height:700px)]:size-12 bg-emerald-600 text-white shadow-lg shadow-emerald-600/30">
           <Icon name="lock" className="size-7" />
         </div>
         <h1 className="text-2xl font-bold">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-xs text-sm text-zinc-600 dark:text-zinc-400">{subtitle}</p>}
-        <div className={cx('mt-7 flex h-4 gap-4', shake && 'shake')} aria-live="polite" aria-label={`${pin.length} digits entered`}>
+        <div className={cx('mt-7 flex h-4 gap-4 [@media(max-height:700px)]:mt-5', shake && 'shake')} role="status" aria-live="polite" aria-label={`${pin.length} digits entered`}>
           {Array.from({ length: length ?? Math.max(4, pin.length) }, (_, i) => (
             <span key={i} className={cx('size-3.5 rounded-full border-2 border-emerald-600 transition', i < pin.length && 'bg-emerald-600 scale-110')} />
           ))}
@@ -79,7 +79,7 @@ export function PinPad({ title, subtitle, length, onSubmit, footer, lockedUntil 
         {busy && <p className="text-sm text-zinc-500">Checking…</p>}
       </div>
 
-      <div className="grid w-full max-w-xs grid-cols-3 gap-4">
+      <div className="grid w-full max-w-xs grid-cols-3 gap-4 [@media(max-height:700px)]:gap-3">
         {keys.map((k) => (
           <PadKey key={k} onClick={() => press(k)} disabled={locked}>
             {k}
@@ -112,7 +112,7 @@ function PadKey({ children, onClick, disabled, label, subtle }: { children: Reac
       onClick={onClick}
       disabled={disabled}
       className={cx(
-        'tap mx-auto grid size-20 place-items-center rounded-full text-3xl font-medium transition active:scale-90 disabled:opacity-30',
+        'tap mx-auto grid size-20 place-items-center rounded-full text-3xl font-medium [@media(max-height:700px)]:size-[4.25rem] [@media(max-height:700px)]:text-2xl transition active:scale-90 disabled:opacity-30',
         subtle ? 'text-zinc-600 dark:text-zinc-300' : 'bg-white/80 shadow-sm ring-1 ring-black/5 active:bg-emerald-100 dark:bg-zinc-800/80 dark:ring-white/10 dark:active:bg-zinc-700',
       )}
     >

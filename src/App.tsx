@@ -435,7 +435,7 @@ export default function App() {
         onSubmit={unlock}
         footer={
           <div className="space-y-3">
-            <button type="button" onClick={forgotPin} className="text-sm font-medium text-zinc-500 underline-offset-2 active:underline">
+            <button type="button" onClick={forgotPin} className="tap inline-flex min-h-11 items-center px-3 text-sm font-medium text-zinc-500 underline-offset-2 active:underline">
               Forgot PIN?
             </button>
             {installHint}
@@ -555,12 +555,12 @@ function StartupNotice({ title, text, primary, onRestore }: { title: string; tex
 
 function Welcome({ onStart, onRestore, hint }: { onStart: () => void; onRestore: (f: File) => Promise<string | null>; hint: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col justify-between bg-gradient-to-b from-emerald-50 to-zinc-50 px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+4rem)] dark:from-emerald-950/40 dark:to-zinc-950">
+    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col justify-between bg-gradient-to-b from-emerald-50 to-zinc-50 px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+4rem)] [@media(max-height:700px)]:pt-[calc(env(safe-area-inset-top)+1.5rem)] dark:from-emerald-950/40 dark:to-zinc-950">
       <div>
-        <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-20 rounded-[22px] shadow-xl shadow-emerald-700/20" />
-        <h1 className="mt-6 text-4xl font-bold tracking-tight">Runway</h1>
+        <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-20 rounded-[22px] shadow-xl shadow-emerald-700/20 [@media(max-height:700px)]:size-14 [@media(max-height:700px)]:rounded-2xl" />
+        <h1 className="mt-6 text-4xl font-bold tracking-tight [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:text-3xl">Runway</h1>
         <p className="mt-2 text-lg text-zinc-600 dark:text-zinc-400">Your private home base for budgeting, investing and financial independence.</p>
-        <ul className="mt-8 space-y-4">
+        <ul className="mt-8 space-y-4 [@media(max-height:700px)]:mt-5 [@media(max-height:700px)]:space-y-2.5">
           {[
             ['🔒', 'Private by design', 'Everything stays encrypted on this phone. No accounts, no bank logins, no servers.'],
             ['🗓️', 'Once a week', 'Tell it what you earned and it splits the money across bills, goals, savings and investing.'],
@@ -577,7 +577,7 @@ function Welcome({ onStart, onRestore, hint }: { onStart: () => void; onRestore:
           ))}
         </ul>
       </div>
-      <div className="mt-8 space-y-4 text-center">
+      <div className="mt-8 space-y-4 text-center [@media(max-height:700px)]:mt-5 [@media(max-height:700px)]:space-y-2">
         <Button className="w-full" onClick={onStart}>
           Get started
         </Button>
