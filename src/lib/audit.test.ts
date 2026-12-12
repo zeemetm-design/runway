@@ -193,3 +193,62 @@ describe('goal pacing', () => {
     expect(goalPace(g({ targetDate: '2027-01-01' }), [], today).status).toBe('not-started')
   })
 })
+
+describe('fund research model', () => {
+  it('scores are bounded, explainable and favour low cost + breadth', async () => {
+    const { scoreFund, rankSlice, annualizedVolPct, blendedExpenseRatio, whyOver } = await import('./market/research')
+    const { ETFS, MODEL_MIX } = await import('./market/universe')
+    for (const risk of ['conservative', 'balanced', 'growth'] as const) {
+      for (const e of ETFS) {
+        const s = scoreFund(e, risk)
+        expect(s.total).toBeGreaterThanOrEqual(0)
+        expect(s.total).toBeLessThanOrEqual(100)
+        expect(s.reasons.length).toBe(4)
+        expect(s.volSource).toBe('typical')
+      }
+      for (const slice of MODEL_MIX[risk]) {
+        const r = rankSlice(slice, risk)
+        expect(r.length).toBe(1 + slice.alternatives.length)
+        for (let i = 1; i < r.length; i++) expect(r[i - 1].total).toBeGreaterThanOrEqual(r[i].total)
+      }
+    }
+    // growth slice offers QQQM as an alternative, but a cheaper, broader fund should win
+    const us = rankSlice(MODEL_MIX.growth[0], 'growth')
+    expect(us[0].symbol).not.toBe('QQQM')
+    expect(us[us.length - 1].symbol).toBe('QQQM')
+    expect(whyOver(us[0], us[1])).toMatch(/^Chosen over/)
+    // conservative profile penalizes a volatile growth fund more than growth profile does
+    const q = ETFS.find((e) => e.symbol === 'QQQM')!
+    expect(scoreFund(q, 'conservative').volatility).toBeLessThan(scoreFund(q, 'growth').volatility)
+    // measured volatility replaces the typical figure
+    const m = scoreFund(ETFS[0], 'balanced', 30)
+    expect(m.volSource).toBe('measured')
+    expect(m.volatility).toBeLessThan(100)
+    // volatility math: a flat series is 0; too little data is null
+    expect(annualizedVolPct(Array(100).fill(50))).toBe(0)
+    expect(annualizedVolPct([1, 2, 3])).toBeNull()
+    const r = rng(3)
+    let p = 100
+    const walk = Array.from({ length: 252 }, () => (p *= Math.exp((r() - 0.5) * 0.02 * Math.sqrt(12))))
+    const v = annualizedVolPct(walk)!
+    expect(v).toBeGreaterThan(10)
+    expect(v).toBeLessThan(45)
+    expect(blendedExpenseRatio([{ pct: 60, expenseRatio: 0.03 }, { pct: 40, expenseRatio: 0.08 }])).toBeCloseTo(0.05, 10)
+  })
+})
+
+describe('fund research ties', () => {
+  it('keeps the usual pick when scores and cost tie', async () => {
+    const { rankSlice } = await import('./market/research')
+    const { MODEL_MIX } = await import('./market/universe')
+    for (const risk of ['conservative', 'balanced', 'growth'] as const) {
+      const bonds = MODEL_MIX[risk].find((s) => s.role === 'bonds')!
+      expect(rankSlice(bonds, risk)[0].symbol).toBe('BND')
+    }
+  })
+  it('never measures bond funds (their score cannot change)', async () => {
+    const { mixCandidates } = await import('./market/research')
+    for (const risk of ['conservative', 'balanced', 'growth'] as const) expect(mixCandidates(risk)).not.toContain('BND')
+    expect(mixCandidates('balanced').length).toBeLessThanOrEqual(7)
+  })
+})

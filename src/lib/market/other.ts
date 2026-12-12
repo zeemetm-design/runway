@@ -122,6 +122,8 @@ export class TwelveData {
       }
       const bars = (r.values ?? []).map((v) => ({ date: v.datetime.slice(0, 10), close: Number(v.close) })).filter((b) => Number.isFinite(b.close))
       bars.sort((a, b) => a.date.localeCompare(b.date))
+      // An empty answer is not data; don't cache it (the last good copy is kept instead).
+      if (!bars.length) throw new MarketError('Twelve Data returned no history for that symbol.', 'not-found')
       return bars
     })
   }
