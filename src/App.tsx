@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import type { AppData } from './types'
 import { StoreContext, type Store, type Toast } from './store'
-import { isVault, newSession, open, seal, WrongPinError, type Session, type Vault } from './lib/crypto'
+import { isVault, newSession, open, openWithSession, seal, WrongPinError, type Session, type Vault } from './lib/crypto'
 import { defaultData, migrate, validateData } from './lib/data'
-import { clearVault, loadVault, markSetupDone, setupDoneOnDevice, writeVault } from './lib/persist'
+import { clearVault, loadVault, markSetupDone, setupDoneOnDevice, storedSavedAt, writeVault } from './lib/persist'
 import { clearMarketCache } from './lib/market'
 import { weekKey } from './lib/weeks'
 import { navigate } from './lib/router'
@@ -48,6 +48,15 @@ export default function App() {
   const dirtyRef = useRef(false)
   const hiddenAt = useRef(0)
   const promptedRef = useRef(false)
+  /** savedAt of the copy this window last loaded or wrote; a newer stored copy means another window saved. */
+  const lastSavedAtRef = useRef(0)
+  const channelRef = useRef<BroadcastChannel | null>(null)
+  const syncRef = useRef<() => Promise<boolean>>(async () => false)
+  /** Every write this window makes is recorded, so it's never mistaken for another window's save. */
+  const writeOwn = useCallback(async (v: Vault) => {
+    await writeVault(v)
+    lastSavedAtRef.current = Math.max(lastSavedAtRef.current, v.savedAt ?? 0)
+  }, [])
 
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW()
 
@@ -58,6 +67,7 @@ export default function App() {
     const r = await loadVault()
     if (r.status === 'found') {
       setVault(r.vault)
+      lastSavedAtRef.current = r.vault.savedAt ?? 0
       setPhase('locked')
     } else if (r.status === 'error') setPhase('loadError')
     else setPhase(setupDoneOnDevice() ? 'missing' : 'welcome')
@@ -78,11 +88,15 @@ export default function App() {
         const s = sessionRef.current
         const d = dataRef.current
         if (!s || !d) break
+        // Another window saved since we last loaded: take its copy instead of overwriting it.
+        if (storedSavedAt() > lastSavedAtRef.current && (await syncRef.current())) break
         try {
           const v = await seal(s, d)
-          await writeVault(v)
+          await writeOwn(v)
+          lastSavedAtRef.current = v.savedAt ?? Date.now()
           setVault(v)
           setSaveError(false)
+          channelRef.current?.postMessage({ type: 'saved', savedAt: lastSavedAtRef.current })
         } catch {
           setSaveError(true)
           break
@@ -148,6 +162,60 @@ export default function App() {
     }
   }, [lock, saveNow])
 
+  /**
+   * Pick up a newer copy saved by another window (e.g. the home-screen app and a browser tab).
+   * Same PIN: swap in the newer data. PIN changed or backup restored there: lock so this window can't overwrite it.
+   * Returns true if this window's data was replaced.
+   */
+  syncRef.current = async () => {
+    const r = await loadVault().catch(() => null)
+    if (!r) return false
+    if (r.status === 'empty') {
+      if (phase === 'locked' || phase === 'unlocked') {
+        sessionRef.current = null
+        dataRef.current = null
+        setData(null)
+        void boot()
+      }
+      return true
+    }
+    if (r.status !== 'found' || (r.vault.savedAt ?? 0) <= lastSavedAtRef.current) return false
+    const s = sessionRef.current
+    lastSavedAtRef.current = r.vault.savedAt ?? 0
+    setVault(r.vault)
+    if (!s) return false
+    try {
+      const next = migrate(await openWithSession<unknown>(s, r.vault))
+      dataRef.current = next
+      dirtyRef.current = false
+      setData(next)
+      toast('Updated with changes made in another window')
+    } catch {
+      sessionRef.current = null
+      dataRef.current = null
+      setData(null)
+      setPhase('locked')
+      toast('Runway was changed in another window. Unlock to continue.')
+    }
+    return true
+  }
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const ch = new BroadcastChannel('runway-sync')
+    channelRef.current = ch
+    ch.onmessage = () => void syncRef.current()
+    const onFocus = () => document.visibilityState === 'visible' && storedSavedAt() > lastSavedAtRef.current && void syncRef.current()
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
+    return () => {
+      ch.close()
+      channelRef.current = null
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
+    }
+  }, [])
+
   // Prompt for this week's check-in once per unlock.
   useEffect(() => {
     if (phase !== 'unlocked' || !data?.onboardingComplete || promptedRef.current) return
@@ -171,9 +239,14 @@ export default function App() {
   }
 
   async function unlock(pin: string): Promise<string | null> {
-    if (!vault) return 'No data found.'
+    // Read storage again: another window may have saved since this one loaded.
+    const fresh = await loadVault().catch(() => null)
+    const current = fresh?.status === 'found' ? fresh.vault : vault
+    if (!current) return 'No data found.'
     try {
-      const { data: raw, session } = await open<unknown>(pin, vault)
+      const { data: raw, session } = await open<unknown>(pin, current)
+      setVault(current)
+      lastSavedAtRef.current = current.savedAt ?? 0
       localStorage.removeItem(LOCKOUT_KEY)
       setLockout({ fails: 0, until: 0 })
       await startSession(session, migrate(raw))
@@ -212,7 +285,10 @@ export default function App() {
             replaceVault: async (v) => {
               if (!isVault(v)) return
               await savingRef.current
-              await writeVault({ ...v, savedAt: Date.now() })
+              const nv = { ...v, savedAt: Date.now() }
+              await writeOwn(nv)
+              lastSavedAtRef.current = nv.savedAt
+              channelRef.current?.postMessage({ type: 'saved', savedAt: nv.savedAt })
               sessionRef.current = null
               dataRef.current = null
               setData(null)
@@ -226,6 +302,7 @@ export default function App() {
               await clearVault()
               clearMarketCache()
               localStorage.removeItem(LOCKOUT_KEY)
+              channelRef.current?.postMessage({ type: 'wiped' })
               setData(null)
               setVault(null)
               navigate('/', { replace: true })
@@ -249,18 +326,19 @@ export default function App() {
 
   /** Restore from a backup file before unlocking (fresh install, or after iOS cleared storage). */
   async function restoreFromFile(f: File): Promise<string | null> {
+    if (f.size > 25 * 1024 * 1024) return 'That file is too large to be a Runway backup.'
     try {
       const json: unknown = JSON.parse(await f.text())
       if (isVault(json)) {
         const v = { ...json, savedAt: Date.now() }
-        await writeVault(v)
+        await writeOwn(v)
         setVault(v)
         setPhase('locked')
         return null
       }
       const err = validateData(json)
       if (err) return err
-      setRestoreData(migrate(json))
+      setRestoreData({ ...migrate(json), onboardingComplete: true, onboardingStep: undefined })
       setPhase('create')
       return null
     } catch {
@@ -334,7 +412,7 @@ export default function App() {
           const d = restoreData ?? defaultData()
           try {
             const v = await seal(session, d)
-            await writeVault(v)
+            await writeOwn(v)
             setVault(v)
           } catch {
             return 'Couldn’t save to this device. Check that storage isn’t full.'

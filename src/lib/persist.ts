@@ -68,6 +68,11 @@ export async function writeVault(v: Vault): Promise<void> {
   }
 }
 
+/** When the newest stored copy was saved (from the localStorage mirror; cheap and synchronous). 0 if unknown. */
+export function storedSavedAt(): number {
+  return age(readMirror())
+}
+
 export async function clearVault(): Promise<void> {
   try {
     localStorage.removeItem(LS_VAULT)

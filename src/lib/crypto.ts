@@ -91,6 +91,18 @@ export async function open<T>(pin: string, vault: Vault): Promise<{ data: T; ses
   }
 }
 
+/** Decrypt a vault with an already-unlocked session (same PIN and salt). Used to pick up saves from another window. */
+export async function openWithSession<T>(session: Session, vault: Vault): Promise<T> {
+  if (vault.salt !== session.salt || vault.iter !== session.iter) throw new WrongPinError()
+  let plain: ArrayBuffer
+  try {
+    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(vault.iv) }, session.key, fromB64(vault.ct))
+  } catch {
+    throw new WrongPinError()
+  }
+  return JSON.parse(dec.decode(plain)) as T
+}
+
 export function isVault(x: unknown): x is Vault {
   if (!x || typeof x !== 'object') return false
   const v = x as Record<string, unknown>

@@ -3,7 +3,7 @@ import type { AppData, Risk } from '../types'
 import { useStore } from '../store'
 import { computeAllocation, efTargetCents, investPct, RISK_INVEST_PCT, RISK_LABEL } from '../lib/budget'
 import { isVault } from '../lib/crypto'
-import { migrate, validateData } from '../lib/data'
+import { migrateWithNotes, validateData } from '../lib/data'
 import { fmt } from '../lib/money'
 import { CoinGecko, Finnhub, TwelveData, clearMarketCache } from '../lib/market'
 import { AI_MODELS } from '../lib/ai/models'
@@ -43,7 +43,7 @@ export function Settings() {
   const [theme, setThemeState] = useState<Theme>(getTheme())
   const [pinOpen, setPinOpen] = useState(false)
   const [wipeOpen, setWipeOpen] = useState(false)
-  const [importing, setImporting] = useState<{ kind: 'vault'; raw: unknown } | { kind: 'plain'; data: AppData } | null>(null)
+  const [importing, setImporting] = useState<{ kind: 'vault'; raw: unknown } | { kind: 'plain'; data: AppData; notes: string[] } | null>(null)
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -75,12 +75,14 @@ export function Settings() {
     const f = e.target.files?.[0]
     e.target.value = ''
     if (!f) return
+    if (f.size > 25 * 1024 * 1024) return toast('That file is too large to be a Runway backup.')
     try {
       const json: unknown = JSON.parse(await f.text())
       if (isVault(json)) return setImporting({ kind: 'vault', raw: json })
       const err = validateData(json)
       if (err) return toast(err)
-      setImporting({ kind: 'plain', data: migrate(json) })
+      const { data: d, notes } = migrateWithNotes(json)
+      setImporting({ kind: 'plain', data: { ...d, onboardingComplete: true, onboardingStep: undefined }, notes })
     } catch {
       toast('That file isn’t a Runway backup.')
     }
@@ -345,8 +347,20 @@ export function Settings() {
         {importing?.kind === 'plain' && (
           <>
             <Banner tone="warn">
-              This replaces ALL current data with the backup: {importing.data.expenses.length} bills, {importing.data.goals.length} goals and {importing.data.checkIns.length} check-ins. Your current PIN stays the same.
+              This replaces ALL current data with the backup: {importing.data.expenses.length} expenses, {importing.data.goals.length} goals and {importing.data.checkIns.length} check-ins. Your current PIN stays the same.
             </Banner>
+            {importing.notes.length > 0 && (
+              <div className="mt-3" data-testid="import-notes">
+                <Banner>
+                  <b>Some entries were repaired:</b>
+                  <ul className="mt-1 list-disc pl-5">
+                    {importing.notes.map((n) => (
+                      <li key={n}>{n}</li>
+                    ))}
+                  </ul>
+                </Banner>
+              </div>
+            )}
             <Button
               className="mt-4 w-full"
               onClick={() => {

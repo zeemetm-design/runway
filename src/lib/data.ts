@@ -1,5 +1,6 @@
 import type { AppData, CheckIn, Goal } from '../types'
 import { weekKey } from './weeks'
+import { repairData } from './sanitize'
 
 export const DEFAULT_AI_MODEL = 'claude-opus-5-5'
 
@@ -52,8 +53,18 @@ export function defaultData(now = new Date()): AppData {
 
 /** Bring older saved data up to the current schema. Add a case per future schema version. */
 export function migrate(raw: unknown): AppData {
+  return migrateWithNotes(raw).data
+}
+
+/** migrate() plus a list of anything that had to be repaired (shown after an import). */
+export function migrateWithNotes(raw: unknown): { data: AppData; notes: string[] } {
   const base = defaultData()
-  const d = (raw ?? {}) as Partial<AppData>
+  const merged = mergeSchema(raw, base)
+  return repairData(merged, base)
+}
+
+function mergeSchema(raw: unknown, base: AppData): AppData {
+  const d = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Partial<AppData>
   const settings = { ...base.settings, ...(d.settings ?? {}) }
   settings.ai = { ...base.settings.ai, ...(d.settings?.ai ?? {}) }
   return {
@@ -90,11 +101,7 @@ export function validateData(x: unknown): string | null {
     if (!Array.isArray(d[k])) return `Backup is missing “${k}”.`
   }
   if (!d.settings || typeof d.settings !== 'object') return 'Backup is missing settings.'
-  const bad = (d.expenses as unknown[]).some((e) => {
-    const r = e as Record<string, unknown>
-    return typeof r.name !== 'string' || typeof r.amountCents !== 'number'
-  })
-  if (bad) return 'Backup has an invalid expense.'
+  // Individual bad entries don't reject the whole backup: migrateWithNotes() repairs or skips them and says so.
   return null
 }
 
