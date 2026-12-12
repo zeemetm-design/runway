@@ -394,7 +394,7 @@ export function PortfolioDetail({ id }: { id: string }) {
                         <div className="flex items-center gap-2">
                           <span className="size-2 shrink-0 rounded-full" style={{ background: ASSET_CLASS_COLOR[v.holding.assetClass] }} />
                           <span className="font-semibold">{holdingTicker(v.holding)}</span>
-                          {v.priceKind === 'manual' && <span className="text-[10px] font-semibold uppercase text-zinc-400">manual</span>}
+                          {v.priceKind === 'manual' && <span className="text-[10px] font-semibold uppercase text-zinc-500">manual</span>}
                           {v.priceKind === 'missing' && <span className="text-[10px] font-semibold uppercase text-amber-600">no price</span>}
                         </div>
                         <div className="max-w-[220px] truncate text-xs text-zinc-500">
@@ -474,7 +474,7 @@ export function PortfolioDetail({ id }: { id: string }) {
                           {ASSET_CLASS_LABEL[r.assetClass]}
                         </span>
                         <span className="tabular-nums text-zinc-500">
-                          {r.currentPct.toFixed(1)}% <span className="text-zinc-400">/ {r.targetPct}%</span>
+                          {r.currentPct.toFixed(1)}% <span className="text-zinc-500">/ {r.targetPct}%</span>
                         </span>
                       </div>
                       <div className="relative h-2 rounded-full bg-zinc-100 dark:bg-zinc-800">

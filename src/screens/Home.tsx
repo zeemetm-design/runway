@@ -120,7 +120,7 @@ export function Home() {
           <p className="sr-only">Weekly income for the last {recent.length} weeks: {recent.map((c) => `${weekLabel(c.weekKey)} ${fmt(c.incomeCents, cur, true)}`).join(', ')}</p>
           <div aria-hidden="true" className="h-[120px] overflow-hidden">
             <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={recent.map((c) => ({ k: c.weekKey, v: c.incomeCents / 100, label: parseKey(c.weekKey).getDate() }))} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+            <BarChart accessibilityLayer={false} data={recent.map((c) => ({ k: c.weekKey, v: c.incomeCents / 100, label: parseKey(c.weekKey).getDate() }))} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
               <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#a1a1aa' }} />
               <Bar dataKey="v" radius={[6, 6, 6, 6]} maxBarSize={28} isAnimationActive={false}>
                 {recent.map((c) => (

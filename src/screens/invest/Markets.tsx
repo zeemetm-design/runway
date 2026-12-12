@@ -58,7 +58,7 @@ export function Markets() {
           <span className="inline-flex items-center gap-2">
             <span className={cx('size-2 rounded-full', isOpen ? 'bg-emerald-500' : 'bg-zinc-400')} />
             {statusLabel}
-            {!status.data && <span className="text-xs text-zinc-400">(by the clock; holidays not included)</span>}
+            {!status.data && <span className="text-xs text-zinc-500">(by the clock; holidays not included)</span>}
           </span>
         }
         actions={
@@ -102,7 +102,7 @@ export function Markets() {
                           <Delta pct={qt.changePct} className="text-sm" />
                         </div>
                       ) : (
-                        <div className="mt-2 text-sm text-zinc-400">Unavailable</div>
+                        <div className="mt-2 text-sm text-zinc-500">Unavailable</div>
                       )}
                     </Card>
                   </button>
@@ -307,7 +307,7 @@ function Watchlist() {
                       <span className="font-medium">${qt.price.toFixed(2)}</span> <Delta pct={qt.changePct} className="ml-2 text-sm" />
                     </>
                   ) : (
-                    <span className="text-sm text-zinc-400">{quotes.loading ? '…' : err ? 'Unavailable' : '—'}</span>
+                    <span className="text-sm text-zinc-500">{quotes.loading ? '…' : err ? 'Unavailable' : '—'}</span>
                   )}
                 </span>
               </button>
@@ -354,7 +354,7 @@ function CryptoCard() {
           {m.data?.map((c) => (
             <li key={c.id}>
               <button type="button" className="tap grid w-full grid-cols-[1.5rem_1fr_auto_auto] items-center gap-3 py-2.5 text-left" onClick={() => navigate(`/invest/crypto/${c.id}`)}>
-                <span className="text-xs tabular-nums text-zinc-400">{c.rank ?? ''}</span>
+                <span className="text-xs tabular-nums text-zinc-500">{c.rank ?? ''}</span>
                 <span className="min-w-0">
                   <span className="font-semibold">{c.symbol.toUpperCase()}</span> <span className="truncate text-sm text-zinc-500">{c.name}</span>
                 </span>

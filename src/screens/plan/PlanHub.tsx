@@ -49,7 +49,7 @@ export function PlanHub() {
             {ov.annualExpensesCents > 0 ? (
               <>
                 <div className="mt-1 text-2xl font-semibold tabular-nums">
-                  {fmt(ov.investedCents, cur, true)} <span className="text-base font-normal text-zinc-400">of {fmt(ov.fi.fiNumberCents, cur, true)}</span>
+                  {fmt(ov.investedCents, cur, true)} <span className="text-base font-normal text-zinc-500">of {fmt(ov.fi.fiNumberCents, cur, true)}</span>
                 </div>
                 <div className="mt-1 text-sm text-zinc-300">{years === null ? 'Not reached within 100 years at current savings.' : years === 0 ? 'You’ve reached your FI number on these assumptions.' : `About ${years.toFixed(1)} years to go at your current pace.`}</div>
               </>

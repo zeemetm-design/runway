@@ -391,7 +391,7 @@ function BubbleView({ b, pending }: { b: Bubble; pending?: boolean }) {
             </ol>
           </div>
         )}
-        {b.note && <div className="mt-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">{b.note}</div>}
+        {b.note && <div className="mt-2 text-[11px] font-medium uppercase tracking-wide text-zinc-500">{b.note}</div>}
       </div>
     </div>
   )

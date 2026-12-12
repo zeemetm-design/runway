@@ -13,6 +13,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /* Accessible shades (WCAG AA 4.5:1): white on emerald-600 and emerald-600/700 text on light surfaces. */
+  --color-emerald-600: #047857;
+  --color-emerald-700: #065f46;
+  /* Secondary text: 4.5:1+ on white and zinc-50/100 cards. */
+  --color-zinc-500: #63636b;
   --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -21,6 +26,8 @@ html {
   background: #fafafa;
 }
 html.dark { background: #09090b; color-scheme: dark; }
+/* In dark mode secondary text lightens so it keeps 4.5:1 on zinc-900/800 cards. */
+.dark { --color-zinc-500: #93939c; }
 body {
   @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
   overscroll-behavior: none;

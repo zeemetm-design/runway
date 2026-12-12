@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { MAX_CENTS, centsToInput, toCents } from '../lib/money'
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -156,23 +157,73 @@ export function IconButton({ icon, label, onClick, className }: { icon: string; 
 
 /* ---------- Dialog: bottom sheet on phones, centered on larger screens ---------- */
 export function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const panelRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  // Remember what had focus before the sheet rendered (an autoFocus field inside takes focus during commit).
+  const openerRef = useRef<HTMLElement | null>(null)
+  if (open && !openerRef.current && document.activeElement instanceof HTMLElement && !document.activeElement.closest('[role="dialog"]')) openerRef.current = document.activeElement
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Focus moves into the sheet, stays there while it's open, and returns to whatever opened it.
+    const opener = openerRef.current
+    const panel = panelRef.current
+    const focusables = () =>
+      panel
+        ? [...panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(
+            (el) => el.offsetParent !== null || el === document.activeElement,
+          )
+        : []
+    const t = setTimeout(() => {
+      if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+    }, 0)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return closeRef.current()
+      if (e.key !== 'Tab' || !panel) return
+      const f = focusables()
+      if (!f.length) return e.preventDefault()
+      const first = f[0]
+      const last = f[f.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || active === panel || !panel.contains(active))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (active === last || !panel.contains(active))) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
+    // Everything behind the sheet is hidden from screen readers and can't be focused or tapped.
+    const root = document.getElementById('root')
+    const sheets = Number(root?.dataset.sheets ?? 0) + 1
+    if (root) {
+      root.dataset.sheets = String(sheets)
+      root.setAttribute('inert', '')
+    }
     return () => {
+      if (root) {
+        const left = Number(root.dataset.sheets ?? 1) - 1
+        root.dataset.sheets = String(left)
+        if (left <= 0) root.removeAttribute('inert')
+      }
+      clearTimeout(t)
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
+      openerRef.current = null
+      if (opener && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true })
     }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
       <div className="fade-in absolute inset-0 bg-zinc-950/50 backdrop-blur-[2px]" onClick={onClose} />
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={cx(
-          'sheet-in relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-zinc-50 px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 shadow-2xl sm:rounded-2xl sm:pb-6 dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800',
+          'sheet-in relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl outline-none bg-zinc-50 px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 shadow-2xl sm:rounded-2xl sm:pb-6 dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >
@@ -183,7 +234,8 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -238,7 +290,7 @@ export function MoneyInput({
         large ? 'px-5 py-4' : 'px-3.5 py-2.5',
       )}
     >
-      <span className={cx('mr-1 text-zinc-400', large ? 'text-4xl font-semibold' : 'text-base')}>{symbol}</span>
+      <span className={cx('mr-1 text-zinc-500', large ? 'text-4xl font-semibold' : 'text-base')}>{symbol}</span>
       <input
         id={id}
         inputMode="decimal"
@@ -504,7 +556,7 @@ export function timeAgo(ms: number): string {
 
 export function Delta({ pct, cents, currency = 'USD', className }: { pct?: number | null; cents?: number | null; currency?: string; className?: string }) {
   const v = pct ?? (cents !== undefined && cents !== null ? cents : null)
-  if (v === null || v === undefined || !Number.isFinite(v)) return <span className={cx('text-zinc-400', className)}>—</span>
+  if (v === null || v === undefined || !Number.isFinite(v)) return <span className={cx('text-zinc-500', className)}>—</span>
   const up = v > 0
   const flat = v === 0
   const text =

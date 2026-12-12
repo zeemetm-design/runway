@@ -39,7 +39,7 @@ export function Donut({ allocation, currency, live }: { allocation: Allocation; 
     <div>
       <p className="sr-only">This week’s split of {fmt(total, currency)}: {summary}.</p>
       <div className="relative mx-auto size-[220px]" aria-hidden="true">
-        <PieChart width={220} height={220}>
+        <PieChart accessibilityLayer={false} width={220} height={220}>
           <Pie
             data={data.length ? data : [{ key: 'empty', value: 1, color: '#d4d4d8' }]}
             dataKey="value"
@@ -104,7 +104,7 @@ export function Donut({ allocation, currency, live }: { allocation: Allocation; 
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-center text-xs text-zinc-400">Tap a slice or row to see why</p>
+      <p className="mt-1 text-center text-xs text-zinc-500">Tap a slice or row to see why</p>
     </div>
   )
 }

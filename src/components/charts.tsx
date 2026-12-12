@@ -76,7 +76,7 @@ export function TrendChart({
       <div style={{ height }} aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           {area ? (
-            <AreaChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+            <AreaChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
               <defs>
                 {series.map((s) => (
                   <linearGradient key={s.key} id={`g-${s.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -91,7 +91,7 @@ export function TrendChart({
               ))}
             </AreaChart>
           ) : (
-            <LineChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+            <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
               {common}
               {series.map((s) => (
                 <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? '5 4' : undefined} isAnimationActive={anim} connectNulls dot={false} />
@@ -124,7 +124,7 @@ export function DonutChart({ slices, center, centerLabel, format, size = 200 }: 
         {centerLabel}: {data.map((d) => `${d.label} ${format(d.value)} (${pct(d.value)}%)`).join(', ')}
       </p>
       <div className="relative mx-auto" style={{ width: size, height: size }} aria-hidden="true">
-        <PieChart width={size} height={size}>
+        <PieChart accessibilityLayer={false} width={size} height={size}>
           <Pie
             data={data.length ? data : [{ key: 'empty', label: '', value: 1, color: '#d4d4d8' }]}
             dataKey="value"

@@ -187,7 +187,7 @@ export function Dashboard() {
                   <div className="text-xs text-zinc-500">
                     {s.name} · {s.symbol}
                   </div>
-                  {!data.settings.apiKey ? <div className="mt-1 text-sm text-zinc-400">Needs key</div> : p ? <div className="mt-1 flex items-baseline justify-between gap-1"><span className="font-semibold tabular-nums">{fmt(p.priceCents, 'USD')}</span><Delta pct={p.dayChangePct} className="text-xs" /></div> : quotes.loading ? <Skeleton className="mt-1 h-5 w-16" /> : <div className="mt-1 text-sm text-zinc-400">—</div>}
+                  {!data.settings.apiKey ? <div className="mt-1 text-sm text-zinc-500">Needs key</div> : p ? <div className="mt-1 flex items-baseline justify-between gap-1"><span className="font-semibold tabular-nums">{fmt(p.priceCents, 'USD')}</span><Delta pct={p.dayChangePct} className="text-xs" /></div> : quotes.loading ? <Skeleton className="mt-1 h-5 w-16" /> : <div className="mt-1 text-sm text-zinc-500">—</div>}
                 </button>
               )
             })}
@@ -204,7 +204,7 @@ export function Dashboard() {
                   ) : btc.loading ? (
                     <Skeleton className="mt-1 h-5 w-16" />
                   ) : (
-                    <div className="mt-1 text-sm text-zinc-400">—</div>
+                    <div className="mt-1 text-sm text-zinc-500">—</div>
                   )}
                 </button>
               )
